@@ -21,7 +21,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, now_datetime
 
-from dezino360 import languages
+from dezino360 import languages, mail
 
 MODEL = "claude-haiku-5-5"
 EFFORT = "medium"
@@ -56,11 +56,18 @@ def status():
 		return False, _("AI is switched off for this workspace.")
 	if not frappe.conf.get("dezino360_anthropic_key"):
 		return False, _("AI isn't set up on the server yet.")
-	spend = flt(s.get("ai_spend_month")) if s.get("ai_month") == _month() else 0
 	cap = flt(s.get("ai_cap")) or 5.0
-	if spend >= cap:
+	if month_spend() >= cap:
 		return False, _("This month's AI allowance is used up. It starts again next month.")
 	return True, ""
+
+
+def month_spend():
+	"""This month's AI spend: the sum of this month's "Dezino360 AI Use" log (0.1.37, owner 4 Dec 2026). Counted from the
+	log every time, never read-add-write, so two requests at the same moment can't lose one."""
+	start = now_datetime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+	total = frappe.db.sql(f"select coalesce(sum(cost_usd), 0) from `tab{USE}` where `at` >= %s", (start,))
+	return round(flt(total[0][0]) if total else 0.0, 6)
 
 
 def _count(feature, usage, ok):
@@ -73,7 +80,7 @@ def _count(feature, usage, ok):
 		"output_tokens": tout, "cost_usd": cost, "ok": 1 if ok else 0}).insert(ignore_permissions=True)
 	s = frappe.get_single("Dezino360 Settings")
 	month = _month()
-	spend = (flt(s.ai_spend_month) if s.ai_month == month else 0) + cost
+	spend = month_spend()  # the log, this request included (the settings field only shows it)
 	vals = {"ai_month": month, "ai_spend_month": spend}
 	if s.ai_month != month:
 		vals["ai_alert_80"] = 0
@@ -81,7 +88,7 @@ def _count(feature, usage, ok):
 	if spend >= 0.8 * cap and not (cint(s.ai_alert_80) and s.ai_month == month):
 		vals["ai_alert_80"] = 1
 		try:
-			frappe.sendmail(recipients=[AGENCY_ALERT], subject=f"AI fair use: {round(100 * spend / cap)}% of this month's AI "
+			mail.send(recipients=[AGENCY_ALERT], subject=f"AI fair use: {round(100 * spend / cap)}% of this month's AI "
 				f"allowance used on {frappe.local.site}", message=f"<p>{frappe.local.site} has used US${spend:.2f} of its US${cap:.2f} "
 				"AI allowance this month. At 100% the AI features stop until next month (Dezino360 Settings -> AI).</p>")
 		except Exception:

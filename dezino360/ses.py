@@ -29,6 +29,8 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_to_date, cint, get_datetime, now_datetime
 
+from dezino360 import mail
+
 EVENT = "Dezino360 Email Event"
 SETTINGS = "Dezino360 Settings"
 WINDOW_DAYS = 30
@@ -345,7 +347,7 @@ def pause(s, c, bounce, complaint):
 	if not is_agency_site():
 		body += "<p>" + (_("The client's owner ({0}) has been sent the pause email.").format(owner) if owner
 			else _("No client owner's email is set in Dezino360 Settings, so the client hasn't been told.")) + "</p>"
-	frappe.sendmail(recipients=[agency_alert_to()], subject=summary, message=body, add_unsubscribe_link=0, now=True)
+	mail.send(recipients=[agency_alert_to()], subject=summary, message=body, add_unsubscribe_link=0, now=True)
 	desk_note(summary, body)
 	if owner and not is_agency_site():
 		tell_client(owner, s, c, bounce, complaint)
@@ -358,7 +360,7 @@ def warn(c):
 	body = _("<p>Over the last 30 days (since {0} UTC): {1} emails tried, {2} hard bounces ({3}), {4} complaints ({5}). "
 		"Nothing is paused yet. The pause comes above 4% hard bounces (at least 5) or above 0.1% complaints (at least 2).</p>").format(
 		c.since.strftime("%Y-%m-%d %H:%M"), c.tried, c.hard, show_bounce(c.bounce_rate), c.complaints, show_complaint(c.complaint_rate))
-	frappe.sendmail(recipients=[agency_alert_to()], subject=summary, message=body, add_unsubscribe_link=0, now=True)
+	mail.send(recipients=[agency_alert_to()], subject=summary, message=body, add_unsubscribe_link=0, now=True)
 	desk_note(summary, body)
 
 
@@ -376,7 +378,7 @@ def desk_note(subject, body):
 def tell_client(owner, s, c, bounce, complaint):
 	"""The owner-approved email (10 Nov 2026, SES-PLAN.md section 8)."""
 	first = frappe.db.get_value("User", owner, "first_name") or ""
-	frappe.sendmail(
+	mail.send(
 		recipients=[owner],
 		subject=_("Your automatic emails to new leads are paused"),
 		template="d360_email_paused",

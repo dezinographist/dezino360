@@ -31,6 +31,8 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, cint, format_datetime, get_url, getdate, now_datetime, nowdate
 
+from dezino360 import mail
+
 DT, TEMPLATE = "Dezino Contract", "Dezino Contract Template"
 LINK_DAYS = 30
 CODE_MINUTES = 15
@@ -280,7 +282,7 @@ def _business():
 
 def _mail(recipients, subject, message, attachments=None):
 	"""Through the workspace's own email rules (a demo's allow-list, the catcher, SES). Sent now, not on the hourly queue."""
-	frappe.sendmail(recipients=recipients, subject=subject, message=message, attachments=attachments, now=True)
+	mail.send(recipients=recipients, subject=subject, message=message, attachments=attachments, now=True)
 
 
 def _send_link(doc):

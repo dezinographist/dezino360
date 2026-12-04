@@ -263,6 +263,16 @@ def save_phone_state(data):
 	return "ok"
 
 
+def _ai_spend():
+	"""This month's AI spend, counted from the AI Use log (0.1.37)."""
+	try:
+		from dezino360.ai import month_spend
+
+		return month_spend()
+	except Exception:
+		return 0.0
+
+
 def site_stats():
 	"""Run on each workspace: its figures for the Console (read only)."""
 	s = frappe.get_single("Dezino360 Settings")
@@ -289,7 +299,7 @@ def site_stats():
 		"plan": conf.get("dezino360_plan") or "", "language_option": (s.get("voice_languages") or "English only"),
 		"receptionist_on": cint(s.get("voice_enabled")), "minutes_used": flt(s.get("voice_minutes_used")),
 		"minutes_plan": flt(s.get("voice_plan_minutes")), "email_mode": mode,
-		"ai_on": cint(s.get("ai_enabled")), "ai_spend": flt(s.get("ai_spend_month")),
+		"ai_on": cint(s.get("ai_enabled")), "ai_spend": _ai_spend(),
 		"last_activity": str(last) if last else None, "leads": frappe.db.count("CRM Lead"),
 	}
 

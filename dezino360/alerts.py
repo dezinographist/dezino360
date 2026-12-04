@@ -15,6 +15,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, get_datetime, get_url, now_datetime, time_diff_in_seconds
 
+from dezino360 import mail
+
 SETTINGS = "Dezino360 Settings"
 FOLLOW_UP_DAYS = (4, 8, 12)
 # A late step is sent only within this many days of its due day; older ones are skipped,
@@ -75,7 +77,7 @@ def new_lead_alert(doc, method=None):
 	if doc.flags.get("d360_voicemail"):  # a voicemail's lead: the Worker emails the owner itself (voicemail.py)
 		return
 	lead = frappe._dict({f: doc.get(f) for f in LEAD_FIELDS})
-	frappe.sendmail(
+	mail.send(
 		recipients=[s.alert_to],
 		subject=_("New lead: {0} ({1})").format(lead.lead_name or lead.email, lead.source or _("no source")),
 		template="d360_new_lead_alert",
@@ -253,7 +255,7 @@ def send_lead_email(lead, subject, body, button, s, template="templates/emails/d
 			"reference_name": lead.name,
 		}
 	).insert(ignore_permissions=True)
-	frappe.sendmail(
+	mail.send(
 		recipients=[lead.email],
 		sender=sender,
 		reply_to=reply_to(s),

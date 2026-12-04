@@ -26,7 +26,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, now_datetime
 
-from dezino360 import languages
+from dezino360 import languages, mail
 
 SETTINGS = "Dezino360 Settings"
 BOOKING = "Dezino360 Booking"
@@ -270,7 +270,7 @@ def send_confirmation(booking, visitor_tz):
 		subject = languages.words(code)["subject_booked"].format(languages.booking_title(s, code), languages.when(local, code, short=True))
 		template = "d360_booking_confirmation_i18n"
 		args.update(languages.booking_email_args(code, s, booking, local))
-	frappe.sendmail(
+	mail.send(
 		recipients=[booking.email],
 		sender=formataddr((s.business_name or "", frappe.conf.get("auto_email_id") or s.alert_to)),
 		reply_to=(s.alert_to or "").strip() or None,
@@ -379,7 +379,7 @@ def send_reminder(booking, field, now):
 		subject = w["subject_reminder"].format(languages.booking_title(s, code), languages.when(local, code, short=True))
 		template = "d360_booking_reminder_i18n"
 		args.update(languages.booking_email_args(code, s, booking, local, soon=w[soon_key]))
-	frappe.sendmail(
+	mail.send(
 		recipients=[booking.email],
 		sender=formataddr((s.business_name or "", frappe.conf.get("auto_email_id") or s.alert_to)),
 		reply_to=(s.alert_to or "").strip() or None,

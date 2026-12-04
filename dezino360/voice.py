@@ -32,7 +32,7 @@ from frappe.rate_limiter import rate_limit
 from dezino360 import languages
 from frappe.utils import cint, flt, get_datetime, get_url, now_datetime
 
-from dezino360 import booking
+from dezino360 import booking, mail
 from dezino360.junk_rule import is_junk_call
 from dezino360.intake import Refused, add_note, clean, find_duplicate, phone_key, verify
 
@@ -335,7 +335,7 @@ def send_call_email(call):
 		tz = ZoneInfo(s.booking_time_zone or "UTC")
 		when = get_datetime(start).replace(tzinfo=booking.UTC).astimezone(tz).strftime("%a %-d %b, %-I:%M %p") + f" ({s.booking_time_zone or 'UTC'})"
 	who = (lead and (lead.lead_name or lead.email)) or call.from_number
-	frappe.sendmail(
+	mail.send(
 		recipients=[s.alert_to],
 		subject=_("Call answered: {0} ({1} min){2}").format(who, call.minutes, _(", booked") if when else ""),
 		template="d360_call_summary",
@@ -366,7 +366,7 @@ def junk_digest():
 	tz, zone = _zone(s.booking_time_zone, "Australia/Adelaide")
 	for r in rows:
 		r.when = get_datetime(r.started_at).replace(tzinfo=booking.UTC).astimezone(tz).strftime("%a %-d %b %Y, %-I:%M %p") if r.started_at else ""
-	frappe.sendmail(
+	mail.send(
 		recipients=[s.alert_to],
 		subject=_("Junk calls on the AI receptionist line: {0} ({1} min)").format(len(rows), round(secs / 60, 1)),
 		template="d360_junk_calls",
@@ -413,7 +413,7 @@ def count_minutes(minutes, started):
 def send_minutes_alert(s, level, used, plan, month):
 	if not s.alert_to:
 		return
-	frappe.sendmail(
+	mail.send(
 		recipients=[s.alert_to],
 		subject=_("Receptionist minutes: {0}% used ({1} of {2}) on {3}").format(level, used, plan, frappe.local.site),
 		template="d360_voice_minutes",

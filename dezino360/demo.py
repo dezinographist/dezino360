@@ -10,6 +10,7 @@ recipient is on the allow-list. Anything else goes to the Mailpit catcher, decid
 """
 
 import json
+import re
 from datetime import timedelta
 
 import frappe
@@ -43,14 +44,114 @@ def ses_on():
 
 
 def route_email(doc, method=None):
-	"""Email Queue before_insert, on demo sites only: SES only when every recipient is allow-listed."""
+	"""Email Queue before_insert, on demo sites only. SES only when all of these hold, else the catcher (owner, 4 Dec 2026):
+	- this demo sends through SES, and every recipient is on its allow-list;
+	- it is the app's own email (mail.send), an email a person wrote in the CRM, or Frappe's password reset / welcome
+	  email to one of this demo's own users. Frappe's other emails (task assigned, mentions, comments, energy points,
+	  document follow, reminders, digests, reports...) always go to the catcher;
+	- it is not about a TEST record: no TEST name, example.com email or 555-01xx phone on the lead it concerns, in its
+	  subject, recipients or text."""
 	if not is_demo():
 		return
-	to = [(r.recipient or "").strip().lower() for r in (doc.get("recipients") or [])]
-	if ses_on() and to and all(t in allow_list() for t in to):
+	if why_catcher(doc):
+		doc.email_account = ensure_catcher()
+	else:
 		doc.email_account = None  # the site's own sending account (SES, from its site config)
-		return
-	doc.email_account = ensure_catcher()
+
+
+def why_catcher(doc):
+	"""Why this queued email must stay in the catcher on a demo ("" = it may go out through SES)."""
+	to = [(r.recipient or "").strip().lower() for r in (doc.get("recipients") or [])]
+	if not ses_on():
+		return "this demo doesn't send through SES"
+	if not to:
+		return "no recipient"
+	if not all(t in allow_list() for t in to):
+		return "a recipient is not on the allow-list"
+	if not (frappe.flags.get("d360_app_email") or doc.get("communication") or _login_mail(doc, to)):
+		return "Frappe's own email (not the app's, not written by a person, not a password or welcome email)"
+	return test_reason(doc, to)
+
+
+def _login_mail(doc, to):
+	"""Frappe's password reset or welcome email (both carry a set-password link) to one of this demo's own users."""
+	return len(to) == 1 and "/update-password?key=" in _text(doc) and bool(frappe.db.get_value("User", {"email": to[0], "enabled": 1}))
+
+
+TEST_WORD = re.compile(r"\btest\b", re.I)
+TEST_PHONE = re.compile(r"(?<!\d)(?:\+?1[\s.\-]?)?\(?\d{3}\)?[\s.\-]?555[\s.\-]?01\d\d(?!\d)")
+TEST_DOMAINS = ("example.com", "example.org", "example.net")
+
+
+def is_test_value(text):
+	text = str(text or "")
+	low = text.lower()
+	return bool(TEST_WORD.search(text) or TEST_PHONE.search(text) or any(f"@{d}" in low or low.endswith(d) for d in TEST_DOMAINS))
+
+
+def test_reason(doc, to=None):
+	"""A TEST record never gets real email: a TEST name, an example.com email or a 555-01xx phone on the lead (or the
+	booking, call or deal) it concerns, in its subject, its recipients or its text."""
+	to = to if to is not None else [(r.recipient or "").strip().lower() for r in (doc.get("recipients") or [])]
+	if any(is_test_value(t) for t in to):
+		return "a TEST recipient (example.com)"
+	if is_test_value(_subject(doc)):
+		return "TEST in the subject"
+	for value in _linked_values(doc.get("reference_doctype"), doc.get("reference_name")):
+		if is_test_value(value):
+			return f"about a TEST record ({doc.get('reference_doctype')} {doc.get('reference_name')})"
+	body = _text(doc)
+	if TEST_PHONE.search(body) or any(f"@{d}" in body.lower() for d in TEST_DOMAINS):
+		return "a TEST email address or 555-01xx phone in the text"
+	return ""
+
+
+LEAD_FIELDS = ("first_name", "last_name", "lead_name", "organization", "email", "mobile_no", "phone")
+
+
+def _linked_values(doctype, name):
+	"""Names, emails and phones of the record an email is about, and of the lead behind it."""
+	if not (doctype and name) or not frappe.db.exists(doctype, name):
+		return []
+	meta = frappe.get_meta(doctype)
+	fields = [f for f in ("full_name", "email", "phone", "from_number", "lead_name", "first_name", "last_name", "organization",
+		"mobile_no", "lead") if meta.has_field(f)]
+	row = frappe.db.get_value(doctype, name, fields, as_dict=True) if fields else {}
+	values = [v for k, v in (row or {}).items() if k != "lead" and v]
+	lead = name if doctype == "CRM Lead" else (row or {}).get("lead")
+	if lead:
+		lr = frappe.db.get_value("CRM Lead", lead, list(LEAD_FIELDS), as_dict=True)
+		values += [v for v in (lr or {}).values() if v]
+	return values
+
+
+def _subject(doc):
+	m = re.search(r"^Subject: (.*)$", doc.get("message") or "", re.M)
+	if not m:
+		return ""
+	from email.header import decode_header, make_header
+
+	try:
+		return str(make_header(decode_header(m.group(1).strip())))
+	except Exception:
+		return m.group(1)
+
+
+def _text(doc):
+	"""The email's text, with base64 or quoted-printable parts decoded."""
+	raw = doc.get("message") or ""
+	try:
+		import email
+
+		parts = []
+		for part in email.message_from_string(raw).walk():
+			if part.get_content_maintype() == "text":
+				payload = part.get_payload(decode=True)
+				if payload:
+					parts.append(payload.decode(part.get_content_charset() or "utf-8", "replace"))
+		return "\n".join(parts) or raw
+	except Exception:
+		return raw
 
 
 def ensure_catcher():
