@@ -13,7 +13,24 @@
   "column_break_1",
   "site",
   "role",
-  "oauth_client"
+  "oauth_client",
+  "console_section",
+  "kind",
+  "created_on",
+  "plan",
+  "language_option",
+  "receptionist_on",
+  "minutes_used",
+  "minutes_plan",
+  "column_break_console",
+  "email_mode",
+  "phone_number",
+  "ai_on",
+  "ai_spend",
+  "last_activity",
+  "leads",
+  "stats_at",
+  "paused_switches"
  ],
  "fields": [
   {
@@ -66,11 +83,117 @@
    "label": "Login Client",
    "options": "OAuth Client",
    "read_only": 1
+  },
+  {
+   "fieldname": "console_section",
+   "fieldtype": "Section Break",
+   "label": "Agency Console (updated every 10 minutes by the server)",
+   "collapsible": 1,
+   "read_only": 0
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Client\nDemo",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "created_on",
+   "fieldtype": "Date",
+   "label": "Created",
+   "read_only": 1
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Data",
+   "label": "Plan",
+   "read_only": 1
+  },
+  {
+   "fieldname": "language_option",
+   "fieldtype": "Data",
+   "label": "Languages",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receptionist_on",
+   "fieldtype": "Check",
+   "label": "Receptionist on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "minutes_used",
+   "fieldtype": "Float",
+   "label": "Receptionist minutes this month",
+   "read_only": 1
+  },
+  {
+   "fieldname": "minutes_plan",
+   "fieldtype": "Float",
+   "label": "Plan minutes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_console",
+   "fieldtype": "Column Break",
+   "read_only": 0
+  },
+  {
+   "fieldname": "email_mode",
+   "fieldtype": "Data",
+   "label": "Email sending",
+   "read_only": 1
+  },
+  {
+   "fieldname": "phone_number",
+   "fieldtype": "Data",
+   "label": "Linked phone number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ai_on",
+   "fieldtype": "Check",
+   "label": "AI on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ai_spend",
+   "fieldtype": "Float",
+   "label": "AI spend this month (US$)",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_activity",
+   "fieldtype": "Datetime",
+   "label": "Last activity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "leads",
+   "fieldtype": "Int",
+   "label": "Leads",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stats_at",
+   "fieldtype": "Datetime",
+   "label": "Updated",
+   "read_only": 1
+  },
+  {
+   "fieldname": "paused_switches",
+   "fieldtype": "Small Text",
+   "label": "Switches before a pause",
+   "hidden": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-31 12:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dezino360",
  "name": "Dezino Workspace",

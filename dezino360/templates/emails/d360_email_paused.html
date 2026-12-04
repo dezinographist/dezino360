@@ -1,0 +1,13 @@
+{#- To a client's owner when their workspace's emails are auto-paused. Wording APPROVED by the owner,
+    10 Nov 2026 (docs/SES-PLAN.md section 8). Only the line for the limit that was passed is shown. -#}
+<div style="max-width:600px;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222222;">
+<p style="margin:0 0 14px;">Hi {{ first_name or "there" }},</p>
+<p style="margin:0 0 14px;">We've paused the automatic emails your workspace sends to new leads: the instant reply and the follow-up emails.</p>
+<p style="margin:0 0 6px;"><strong>Why:</strong> in the last 30 days,</p>
+<ul style="margin:0 0 14px;">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
+<p style="margin:0 0 14px;">Too many of these can stop email from reaching people's inboxes, for you and for every business we send for, so we pause early, well before it becomes a problem.</p>
+<p style="margin:0 0 14px;"><strong>What still works:</strong> booking confirmations and reminders still go out, because the person asked for them. New leads still come into your workspace as usual.</p>
+<p style="margin:0 0 14px;"><strong>What happens next:</strong> we'll be in touch within one business day to look at it with you and switch the emails back on. You don't need to do anything now.</p>
+<p style="margin:0 0 14px;">If you have any questions, reply to this email.</p>
+<p style="margin:0;">{{ sender_name }}, Dezino360</p>
+</div>

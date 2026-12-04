@@ -1,0 +1,76 @@
+{% extends "templates/web.html" %}
+
+{#- DEMO workspaces only (owner, 1 Dec 2026): the prospect sends a lead and watches it arrive in the workspace,
+    with the instant reply and the booking link. Posts to dezino360.demo.try_lead (Turnstile checked there). -#}
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_content %}
+<section class="d360-book d360-try">
+	<header class="d360-book-brand">
+		{% if logo %}<img src="{{ logo }}" alt="" class="d360-book-logo">{% endif %}
+		<span class="d360-book-business">{{ business_name }}</span>
+		<span class="d360-demo-badge">{{ _("Demo") }}</span>
+	</header>
+	<h1>{{ _("Try it: send a test inquiry") }}</h1>
+	<p class="d360-book-intro">{{ _("This is a live demo of a website lead form. Send an inquiry as if you were a customer, then watch it arrive in the workspace, with the instant reply and the booking link.") }}</p>
+
+	<form id="d360-try" class="d360-book-form" novalidate>
+		<label>{{ _("Name") }}<input name="full_name" autocomplete="name" required maxlength="140"></label>
+		<label>{{ _("Email") }}<input name="email" type="email" autocomplete="email" required maxlength="140"></label>
+		<label>{{ _("Phone (optional)") }}<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+		<label>{{ _("City and state (optional)") }}<input name="city" autocomplete="address-level2" maxlength="80"></label>
+		<label>{{ _("What do you need?") }}<textarea name="message" rows="3" maxlength="1000"></textarea></label>
+		<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+		<label class="d360-consent"><input type="checkbox" name="consent" value="1">
+			{{ _("I agree to be contacted about my inquiry by email and phone. I can opt out at any time.") }}</label>
+		<p class="d360-privacy">{{ _("Demo: emails go only to addresses this demo was set up for; others are kept inside the workspace.") }}
+			{% if privacy_url %}<a href="{{ privacy_url }}" target="_blank" rel="noopener">{{ _("Privacy policy") }}</a>{% endif %}</p>
+		<div id="d360-ts" class="d360-ts"></div>
+		<button type="submit" class="btn btn-primary">{{ _("Send inquiry") }}</button>
+		<p id="d360-error" class="d360-error" role="alert"></p>
+	</form>
+
+	<div id="d360-done" class="d360-done" hidden role="status">
+		<h2>{{ _("Thanks, your inquiry is in") }}</h2>
+		<p>{{ _("It's now a new lead in the workspace. If your address is on this demo's list, the instant reply is on its way to your inbox.") }}</p>
+		{% if booking_url %}<p><a class="btn btn-primary" href="{{ booking_url }}">{{ _("Book a call") }}</a></p>{% endif %}
+	</div>
+</section>
+{% endblock %}
+
+{% block script %}
+{{ super() }}
+<script>
+(function () {
+	var $ = function (id) { return document.getElementById(id); };
+	var tsId = null, siteKey = {{ (turnstile_site_key or "") | tojson }};
+	if (siteKey) {
+		var s = document.createElement("script");
+		s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.async = true;
+		s.onload = function () { tsId = window.turnstile.render("#d360-ts", { sitekey: siteKey, theme: "light", size: "flexible" }); };
+		document.head.appendChild(s);
+	}
+	var tsToken = function () { try { return (window.turnstile && tsId !== null && window.turnstile.getResponse(tsId)) || ""; } catch (e) { return ""; } };
+	var tsReset = function () { try { if (window.turnstile && tsId !== null) window.turnstile.reset(tsId); } catch (e) {} };
+	$("d360-try").addEventListener("submit", function (e) {
+		e.preventDefault();
+		var f = new FormData(e.target), err = $("d360-error"); err.textContent = "";
+		if (!f.get("full_name") || !f.get("email")) { err.textContent = "Please add your name and email."; return; }
+		if (siteKey && !tsToken()) { err.textContent = "Please complete the quick check above the button."; return; }
+		var body = new URLSearchParams({ full_name: f.get("full_name"), email: f.get("email"), phone: f.get("phone") || "",
+			city: f.get("city") || "", message: f.get("message") || "", consent: f.get("consent") ? "1" : "0",
+			website: f.get("website") || "", turnstile: tsToken() });
+		fetch("/api/method/dezino360.demo.try_lead", { method: "POST", body: body,
+			headers: { "X-Frappe-CSRF-Token": (window.frappe && frappe.csrf_token) || "" } })
+			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+			.then(function (res) {
+				if (!res.ok) {
+					var m = res.j._server_messages ? JSON.parse(JSON.parse(res.j._server_messages)[0]).message : "That didn't go through. Please try again.";
+					err.textContent = m; tsReset(); return;
+				}
+				$("d360-try").hidden = true; $("d360-done").hidden = false;
+			});
+	});
+})();
+</script>
+{% endblock %}

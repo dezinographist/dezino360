@@ -5,11 +5,14 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "website_section",
+  "source_link",
   "alert_section",
   "new_lead_alert",
   "alert_to",
   "follow_up_section",
   "follow_ups",
+  "lead_emails_from",
   "business_name",
   "website",
   "sender_name",
@@ -28,6 +31,20 @@
   "fu3_subject",
   "fu3_body",
   "fu3_button",
+  "ir_section",
+  "instant_reply",
+  "ir_subject",
+  "ir_body",
+  "ir_button",
+  "ir_after_button",
+  "email_health_section",
+  "email_paused",
+  "email_pause_reason",
+  "email_paused_at",
+  "column_break_eh",
+  "client_owner_email",
+  "email_warned_at",
+  "email_counted_from",
   "booking_section",
   "booking_enabled",
   "booking_title",
@@ -52,18 +69,59 @@
   "voice_overage_rate",
   "voice_agent_name",
   "voice_language",
+  "voice_languages",
+  "voice_voice_en",
+  "voice_speed_en",
+  "voice_voice_es",
+  "voice_voice_hi",
+  "voice_speed_hi",
+  "voice_agent_name_hi",
   "voice_emergency_number",
+  "voice_business_name",
+  "voice_welcome",
+  "voice_call_email",
   "column_break_vc",
   "voice_month",
   "voice_minutes_used",
   "voice_alert_80",
   "voice_alert_100",
+  "lang_section",
+  "booking_title_es",
+  "ir_subject_es",
+  "ir_body_es",
+  "ir_button_es",
+  "ir_after_button_es",
+  "column_break_lang",
+  "booking_title_hi",
+  "ir_subject_hi",
+  "ir_body_hi",
+  "ir_button_hi",
+  "ir_after_button_hi",
   "voice_facts_section",
   "voice_facts",
   "billing_section",
-  "billing_enabled"
+  "billing_enabled",
+  "ai_section",
+  "ai_enabled",
+  "ai_cap",
+  "column_break_ai",
+  "ai_month",
+  "ai_spend_month",
+  "ai_alert_80"
  ],
  "fields": [
+  {
+   "fieldname": "website_section",
+   "fieldtype": "Section Break",
+   "label": "Website footer"
+  },
+  {
+   "default": "0",
+   "description": "A small \"Source code\" link to the app's public repository (https://github.com/dezinographist/dezino360) in the footer of the login page, the booking page and the site's other web pages.",
+   "fieldname": "source_link",
+   "fieldtype": "Check",
+   "label": "Show the \"Source code\" link in the footer"
+  },
   {
    "fieldname": "alert_section",
    "fieldtype": "Section Break",
@@ -94,6 +152,12 @@
    "fieldname": "follow_ups",
    "fieldtype": "Check",
    "label": "Send follow-ups on day 4, 8 and 12"
+  },
+  {
+   "description": "The switch time (UTC). The instant reply and the follow-ups go only to leads created from this moment on, so leads copied in before the switch never get them twice. Neither can be switched on while this is empty.",
+   "fieldname": "lead_emails_from",
+   "fieldtype": "Datetime",
+   "label": "Only for leads created from"
   },
   {
    "description": "Shown as the sender and in the email footer.",
@@ -130,11 +194,11 @@
    "label": "Postal address"
   },
   {
+   "collapsible": 1,
+   "description": "Starts with \"Hi <first name>,\" and ends with the button, the signature, the postal address and the unsubscribe link, all added automatically.",
    "fieldname": "fu1_section",
    "fieldtype": "Section Break",
-   "label": "Follow-up 1 (day 4)",
-   "collapsible": 1,
-   "description": "Starts with \"Hi <first name>,\" and ends with the button, the signature, the postal address and the unsubscribe link, all added automatically."
+   "label": "Follow-up 1 (day 4)"
   },
   {
    "fieldname": "fu1_subject",
@@ -147,16 +211,16 @@
    "label": "Body"
   },
   {
+   "description": "The one call to action. It opens the booking link.",
    "fieldname": "fu1_button",
    "fieldtype": "Data",
-   "label": "Button text",
-   "description": "The one call to action. It opens the booking link."
+   "label": "Button text"
   },
   {
+   "collapsible": 1,
    "fieldname": "fu2_section",
    "fieldtype": "Section Break",
-   "label": "Follow-up 2 (day 8)",
-   "collapsible": 1
+   "label": "Follow-up 2 (day 8)"
   },
   {
    "fieldname": "fu2_subject",
@@ -169,16 +233,16 @@
    "label": "Body"
   },
   {
+   "description": "The one call to action. It opens the booking link.",
    "fieldname": "fu2_button",
    "fieldtype": "Data",
-   "label": "Button text",
-   "description": "The one call to action. It opens the booking link."
+   "label": "Button text"
   },
   {
+   "collapsible": 1,
    "fieldname": "fu3_section",
    "fieldtype": "Section Break",
-   "label": "Follow-up 3 (day 12)",
-   "collapsible": 1
+   "label": "Follow-up 3 (day 12)"
   },
   {
    "fieldname": "fu3_subject",
@@ -191,30 +255,113 @@
    "label": "Body"
   },
   {
+   "description": "The one call to action. It opens the booking link.",
    "fieldname": "fu3_button",
    "fieldtype": "Data",
-   "label": "Button text",
-   "description": "The one call to action. It opens the booking link."
+   "label": "Button text"
   },
   {
+   "fieldname": "ir_section",
+   "fieldtype": "Section Break",
+   "label": "Instant reply (day 0)"
+  },
+  {
+   "default": "0",
+   "description": "Off until cutover. Sent once to each new lead with an email address, with or without consent, because it answers their own inquiry. Not sent to leads added by hand (source Manual) or already booked. Can't be switched on while a field here or in Follow-up emails is empty, or while any text still says DRAFT.",
+   "fieldname": "instant_reply",
+   "fieldtype": "Check",
+   "label": "Send an instant reply to every new lead"
+  },
+  {
+   "fieldname": "ir_subject",
+   "fieldtype": "Data",
+   "label": "Subject"
+  },
+  {
+   "fieldname": "ir_body",
+   "fieldtype": "Text Editor",
+   "label": "Body"
+  },
+  {
+   "description": "The one call to action. It opens the booking link.",
+   "fieldname": "ir_button",
+   "fieldtype": "Data",
+   "label": "Button text"
+  },
+  {
+   "description": "Optional. Shown under the button, before the signature (e.g. what to do if no time works).",
+   "fieldname": "ir_after_button",
+   "fieldtype": "Text Editor",
+   "label": "Text after the button"
+  },
+  {
+   "description": "Bounces and complaints reported by Amazon SES over the last 30 days. Warning above 2% hard bounces (at least 3) or 1 complaint; auto-pause above 4% hard bounces (at least 5) or above 0.1% complaints (at least 2) (owner, 10 Nov 2026). A pause stops the instant reply and follow-ups; booking confirmations and reminders keep going.",
+   "fieldname": "email_health_section",
+   "fieldtype": "Section Break",
+   "label": "Email health (Amazon SES)"
+  },
+  {
+   "default": "0",
+   "description": "Set by the auto-pause. Only a person resumes: untick it after a look at what happened. Counting then starts again from that moment.",
+   "fieldname": "email_paused",
+   "fieldtype": "Check",
+   "label": "Instant reply and follow-ups paused"
+  },
+  {
+   "fieldname": "email_pause_reason",
+   "fieldtype": "Small Text",
+   "label": "Why it paused",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email_paused_at",
+   "fieldtype": "Datetime",
+   "label": "Paused at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_eh",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Gets the plain email when this workspace's emails are paused. Not used on the Dezino360 site (grow@ gets the alert).",
+   "fieldname": "client_owner_email",
+   "fieldtype": "Data",
+   "label": "Client owner's email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "email_warned_at",
+   "fieldtype": "Datetime",
+   "label": "Last warning",
+   "read_only": 1
+  },
+  {
+   "description": "Set when a person resumes after a pause: the 30-day counts start from here.",
+   "fieldname": "email_counted_from",
+   "fieldtype": "Datetime",
+   "label": "Counting from",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "description": "The page at /book on this workspace. Visitors see free times in their own time zone; everything is stored in UTC. Booking a call creates or updates the lead with status Meeting Booked, which stops follow-ups.",
    "fieldname": "booking_section",
    "fieldtype": "Section Break",
-   "label": "Booking page",
-   "collapsible": 1,
-   "description": "The page at /book on this workspace. Visitors see free times in their own time zone; everything is stored in UTC. Booking a call creates or updates the lead with status Meeting Booked, which stops follow-ups."
+   "label": "Booking page"
   },
   {
+   "default": "0",
+   "description": "Can't be switched on until the title, calendar and times below are set.",
    "fieldname": "booking_enabled",
    "fieldtype": "Check",
-   "label": "Booking page on",
-   "default": "0",
-   "description": "Can't be switched on until the title, calendar and times below are set."
+   "label": "Booking page on"
   },
   {
+   "description": "e.g. 15-min Discovery Call",
    "fieldname": "booking_title",
    "fieldtype": "Data",
-   "label": "Call name",
-   "description": "e.g. 15-min Discovery Call"
+   "label": "Call name"
   },
   {
    "fieldname": "booking_intro",
@@ -222,116 +369,116 @@
    "label": "Short description"
   },
   {
+   "default": "Test calendar (stand-in)",
+   "description": "The stand-in keeps bookings in the Hub only (no Google, no Meet link). Google Calendar needs the Google set-up (phase 5).",
    "fieldname": "calendar_provider",
    "fieldtype": "Select",
    "label": "Calendar",
-   "options": "Test calendar (stand-in)\nGoogle Calendar",
-   "default": "Test calendar (stand-in)",
-   "description": "The stand-in keeps bookings in the Hub only (no Google, no Meet link). Google Calendar needs the Google set-up (phase 5)."
+   "options": "Test calendar (stand-in)\nGoogle Calendar"
   },
   {
+   "depends_on": "eval:doc.calendar_provider=='Google Calendar'",
    "fieldname": "google_calendar_id",
    "fieldtype": "Data",
-   "label": "Google calendar ID",
-   "depends_on": "eval:doc.calendar_provider=='Google Calendar'"
+   "label": "Google calendar ID"
   },
   {
    "fieldname": "column_break_bk",
    "fieldtype": "Column Break"
   },
   {
+   "default": "Australia/Adelaide",
    "fieldname": "booking_time_zone",
    "fieldtype": "Data",
-   "label": "Hours are in time zone",
-   "default": "Australia/Adelaide"
+   "label": "Hours are in time zone"
   },
   {
+   "default": "Mon,Tue,Wed,Thu,Fri",
+   "description": "Comma-separated: Mon,Tue,Wed,Thu,Fri,Sat,Sun",
    "fieldname": "booking_days",
    "fieldtype": "Data",
-   "label": "Days",
-   "default": "Mon,Tue,Wed,Thu,Fri",
-   "description": "Comma-separated: Mon,Tue,Wed,Thu,Fri,Sat,Sun"
+   "label": "Days"
   },
   {
+   "default": "06:00:00",
    "fieldname": "booking_start",
    "fieldtype": "Time",
-   "label": "First start time",
-   "default": "06:00:00"
+   "label": "First start time"
   },
   {
+   "default": "10:00:00",
    "fieldname": "booking_end",
    "fieldtype": "Time",
-   "label": "Calls end by",
-   "default": "10:00:00"
+   "label": "Calls end by"
   },
   {
+   "default": "15",
    "fieldname": "meeting_minutes",
    "fieldtype": "Int",
-   "label": "Call length (minutes)",
-   "default": "15"
+   "label": "Call length (minutes)"
   },
   {
+   "default": "0",
    "fieldname": "gap_minutes",
    "fieldtype": "Int",
-   "label": "Gap between calls (minutes)",
-   "default": "0"
+   "label": "Gap between calls (minutes)"
   },
   {
+   "default": "4",
    "fieldname": "notice_hours",
    "fieldtype": "Int",
-   "label": "Minimum notice (hours)",
-   "default": "4"
+   "label": "Minimum notice (hours)"
   },
   {
+   "default": "30",
    "fieldname": "days_ahead",
    "fieldtype": "Int",
-   "label": "Bookable up to (days ahead)",
-   "default": "30"
+   "label": "Bookable up to (days ahead)"
   },
   {
+   "description": "Shown on the booking page.",
    "fieldname": "privacy_url",
    "fieldtype": "Data",
-   "options": "URL",
    "label": "Privacy policy link",
-   "description": "Shown on the booking page."
+   "options": "URL"
   },
   {
+   "description": "Shown with the business name. Leave empty to show the name only.",
    "fieldname": "booking_logo",
    "fieldtype": "Attach Image",
-   "label": "Logo at the top of the booking page",
-   "description": "Shown with the business name. Leave empty to show the name only."
+   "label": "Logo at the top of the booking page"
   },
   {
+   "description": "The public key of this workspace's Cloudflare Turnstile widget. Its secret goes into the site's settings file through the secrets script (hub-site-secret), never here.",
    "fieldname": "turnstile_site_key",
    "fieldtype": "Data",
-   "label": "Turnstile site key (bot check)",
-   "description": "The public key of this workspace's Cloudflare Turnstile widget. Its secret goes into the site's settings file through the secrets script (hub-site-secret), never here."
+   "label": "Turnstile site key (bot check)"
   },
   {
+   "collapsible": 1,
+   "description": "Answers this workspace's phone calls (inbound only): AI and recording notice first, books calls with the booking rules above, and saves the lead with the call summary. Plan minutes are counted per month in the booking time zone; alerts go to \"Send alerts to\" at 80% and 100%.",
    "fieldname": "voice_section",
    "fieldtype": "Section Break",
-   "label": "AI receptionist (phone)",
-   "collapsible": 1,
-   "description": "Answers this workspace's phone calls (inbound only): AI and recording notice first, books calls with the booking rules above, and saves the lead with the call summary. Plan minutes are counted per month in the booking time zone; alerts go to \"Send alerts to\" at 80% and 100%."
+   "label": "AI receptionist (phone)"
   },
   {
+   "default": "0",
+   "description": "Can't be switched on until the business name, call name, time zone and days are set, and the receptionist is linked on the server (hub-voice-link).",
    "fieldname": "voice_enabled",
    "fieldtype": "Check",
-   "label": "Receptionist on",
-   "default": "0",
-   "description": "Can't be switched on until the business name, call name, time zone and days are set, and the receptionist is linked on the server (hub-voice-link)."
+   "label": "Receptionist on"
   },
   {
+   "default": "150",
    "fieldname": "voice_plan_minutes",
    "fieldtype": "Int",
-   "label": "Plan minutes per month",
-   "default": "150"
+   "label": "Plan minutes per month"
   },
   {
+   "default": "0.35",
    "fieldname": "voice_overage_rate",
    "fieldtype": "Float",
    "label": "Price per minute over the plan (USD)",
-   "default": "0.35",
    "precision": "2"
   },
   {
@@ -348,8 +495,8 @@
    "fieldname": "voice_minutes_used",
    "fieldtype": "Float",
    "label": "Minutes used this month",
-   "read_only": 1,
-   "precision": "1"
+   "precision": "1",
+   "read_only": 1
   },
   {
    "fieldname": "voice_alert_80",
@@ -364,33 +511,175 @@
    "read_only": 1
   },
   {
-   "fieldname": "voice_agent_name",
-   "fieldtype": "Data",
-   "label": "Agent name",
-   "default": "Daisy",
-   "description": "The receptionist's name. It says \"I'm {name}, an AI assistant\" at the start of every call, and gives it if asked (still saying it's an AI). Default Daisy; change it any time."
+   "collapsible": 1,
+   "depends_on": "eval:['Hindi only','English + Hindi'].includes(doc.voice_languages)",
+   "description": "Your own texts in Hindi. Blank = the English text is used. A text that still contains the word DRAFT is not used. The greeting, sign-off and footer are added in Hindi automatically.",
+   "fieldname": "lang_section",
+   "fieldtype": "Section Break",
+   "label": "Emails in Hindi"
   },
   {
+   "description": "Spanish name of the call, e.g. Llamada de 15 minutos",
+   "fieldname": "booking_title_es",
+   "fieldtype": "Data",
+   "label": "Call name (Spanish)",
+   "depends_on": "eval:doc.voice_languages=='English + Spanish'"
+  },
+  {
+   "fieldname": "ir_subject_es",
+   "fieldtype": "Data",
+   "label": "Instant reply subject (Spanish)",
+   "depends_on": "eval:doc.voice_languages=='English + Spanish'"
+  },
+  {
+   "fieldname": "ir_body_es",
+   "fieldtype": "Text Editor",
+   "label": "Instant reply body (Spanish)",
+   "depends_on": "eval:doc.voice_languages=='English + Spanish'"
+  },
+  {
+   "fieldname": "ir_button_es",
+   "fieldtype": "Data",
+   "label": "Instant reply button (Spanish)",
+   "depends_on": "eval:doc.voice_languages=='English + Spanish'"
+  },
+  {
+   "fieldname": "ir_after_button_es",
+   "fieldtype": "Text Editor",
+   "label": "Instant reply text after the button (Spanish)",
+   "depends_on": "eval:doc.voice_languages=='English + Spanish'"
+  },
+  {
+   "fieldname": "column_break_lang",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Hindi name of the call",
+   "fieldname": "booking_title_hi",
+   "fieldtype": "Data",
+   "label": "Call name (Hindi)"
+  },
+  {
+   "fieldname": "ir_subject_hi",
+   "fieldtype": "Data",
+   "label": "Instant reply subject (Hindi)"
+  },
+  {
+   "fieldname": "ir_body_hi",
+   "fieldtype": "Text Editor",
+   "label": "Instant reply body (Hindi)"
+  },
+  {
+   "fieldname": "ir_button_hi",
+   "fieldtype": "Data",
+   "label": "Instant reply button (Hindi)"
+  },
+  {
+   "fieldname": "ir_after_button_hi",
+   "fieldtype": "Text Editor",
+   "label": "Instant reply text after the button (Hindi)"
+  },
+  {
+   "default": "Daisy",
+   "description": "The receptionist's name. It says \"I'm {name}, an AI assistant\" at the start of every call, and gives it if asked (still saying it's an AI). Default Daisy; change it any time.",
+   "fieldname": "voice_agent_name",
+   "fieldtype": "Data",
+   "label": "Agent name"
+  },
+  {
+   "default": "English (US)",
+   "description": "How the receptionist words things and spells them in summaries.",
    "fieldname": "voice_language",
    "fieldtype": "Select",
    "label": "Language and spelling",
-   "default": "English (US)",
-   "options": "English (US)\nEnglish (Australia)\nEnglish (UK)\nEnglish (India)",
-   "description": "How the receptionist words things and spells them in summaries."
+   "options": "English (US)\nEnglish (Australia)\nEnglish (UK)\nEnglish (India)"
   },
   {
+   "default": "English only",
+   "description": "Languages the receptionist speaks on this workspace's calls. English only: as before. Hindi only: the welcome (with the AI and recording notice) is in Hindi; the receptionist still understands and answers English or Hinglish if the caller switches; every email goes in Hindi. English + Hindi: the English welcome, then one short Hindi line; the receptionist answers in the caller's language; emails go in the lead's own language. For Hindi emails, write the Hindi texts in \"Emails in Hindi\" below (until then the instant reply goes in English). No India price or offer comes with this setting.",
+   "fieldname": "voice_languages",
+   "fieldtype": "Select",
+   "label": "Languages",
+   "options": "English only\nHindi only\nEnglish + Hindi"
+  },
+  {
+   "depends_on": "eval:doc.voice_languages=='English + Spanish'",
+   "description": "Deepgram Aura-2 Spanish voice. Blank = aura-2-estrella-es (Mexican Spanish, female). Samples: docs/voice-samples/languages.",
+   "fieldname": "voice_voice_es",
+   "fieldtype": "Data",
+   "label": "Spanish voice"
+  },
+  {
+   "depends_on": "eval:['Hindi only','English + Hindi'].includes(doc.voice_languages)",
+   "description": "Deepgram Flux TTS Hindi voice (flux-<name>-hi). Blank = flux-sunita-hi, Daisy's Hindi voice (owner, 3 Dec 2026).",
+   "fieldname": "voice_voice_hi",
+   "fieldtype": "Data",
+   "label": "Hindi voice"
+  },
+  {
+   "default": "flux-bree-en",
+   "description": "Deepgram voice for English: Flux TTS (flux-<name>-en) or Aura-2 (aura-2-<name>-en). Default flux-bree-en, Daisy's voice (owner, 3 Dec 2026).",
+   "fieldname": "voice_voice_en",
+   "fieldtype": "Data",
+   "label": "English voice"
+  },
+  {
+   "default": "1",
+   "description": "0.7 to 1.5. Default 1.0.",
+   "fieldname": "voice_speed_en",
+   "fieldtype": "Float",
+   "label": "English voice speed",
+   "precision": "2"
+  },
+  {
+   "default": "1.1",
+   "depends_on": "eval:['Hindi only','English + Hindi'].includes(doc.voice_languages)",
+   "description": "0.7 to 1.5. Default 1.1.",
+   "fieldname": "voice_speed_hi",
+   "fieldtype": "Float",
+   "label": "Hindi voice speed",
+   "precision": "2"
+  },
+  {
+   "default": "डेज़ी",
+   "depends_on": "eval:['Hindi only','English + Hindi'].includes(doc.voice_languages)",
+   "description": "The agent name as Hindi lines say it. Default डेज़ी (Daisy).",
+   "fieldname": "voice_agent_name_hi",
+   "fieldtype": "Data",
+   "label": "Agent name in Hindi"
+  },
+  {
+   "default": "911",
+   "description": "In an emergency the receptionist tells the caller to hang up and call this number (911 in the US, 000 in Australia, 112 in India), then ends the call.",
    "fieldname": "voice_emergency_number",
    "fieldtype": "Data",
-   "label": "Emergency number",
-   "default": "911",
-   "description": "In an emergency the receptionist tells the caller to hang up and call this number (911 in the US, 000 in Australia, 112 in India), then ends the call."
+   "label": "Emergency number"
   },
   {
+   "fieldname": "voice_business_name",
+   "fieldtype": "Data",
+   "label": "Business name on calls",
+   "description": "Optional. The name the receptionist uses on calls (goodbye and other lines), e.g. \"Dezino Graphist and Dezino360\" for a line that answers for two brands. Empty: the business name above."
+  },
+  {
+   "fieldname": "voice_welcome",
+   "fieldtype": "Small Text",
+   "label": "Welcome line",
+   "description": "Optional. Said word for word at the start of every call instead of the standard welcome line. It must say the receptionist is an AI assistant and that the call is recorded. Empty: \"Hi, thanks for calling {business name}. I'm {agent name}, an AI assistant, and this call is recorded.\""
+  },
+  {
+   "default": "0",
+   "fieldname": "voice_call_email",
+   "fieldtype": "Check",
+   "label": "Email a summary after each call",
+   "description": "Emails \"Send alerts to\" after every answered call: who called, their number and email, the summary and any booking. Robocalls and silent calls are left out and listed in one email a day instead."
+  },
+  {
+   "collapsible": 1,
+   "description": "The only things the receptionist may say about this business: approved services, plans, prices, hours and location. It never says anything beyond these.",
    "fieldname": "voice_facts_section",
    "fieldtype": "Section Break",
-   "label": "Receptionist facts",
-   "collapsible": 1,
-   "description": "The only things the receptionist may say about this business: approved services, plans, prices, hours and location. It never says anything beyond these."
+   "label": "Receptionist facts"
   },
   {
    "fieldname": "voice_facts",
@@ -398,23 +687,67 @@
    "label": "Facts"
   },
   {
+   "collapsible": 1,
+   "description": "Phase 8: Stripe sandbox, TEST ONLY. Stripe's signed events keep each customer's Dezino360 Subscription in step (Active, Overdue, Paused at day 14, Cancelled at day 30). The test key and the webhook's signing secret live in this workspace's settings file (hub-stripe-secret), never here. Agency workspace only.",
    "fieldname": "billing_section",
    "fieldtype": "Section Break",
-   "label": "Billing (Stripe)",
-   "collapsible": 1,
-   "description": "Phase 8: Stripe sandbox, TEST ONLY. Stripe's signed events keep each customer's Dezino360 Subscription in step (Active, Overdue, Paused at day 14, Cancelled at day 30). The test key and the webhook's signing secret live in this workspace's settings file (hub-stripe-secret), never here. Agency workspace only."
+   "label": "Billing (Stripe)"
   },
   {
+   "default": "0",
+   "description": "Off: Stripe's events are acknowledged and logged, but nothing is changed. Works with a Stripe test key only.",
    "fieldname": "billing_enabled",
    "fieldtype": "Check",
-   "label": "Billing on",
-   "default": "0",
-   "description": "Off: Stripe's events are acknowledged and logged, but nothing is changed. Works with a Stripe test key only."
+   "label": "Billing on"
+  },
+  {
+   "collapsible": 1,
+   "description": "Light AI help in the CRM (model claude-haiku-5-5): a lead summary and an email draft on each lead, and a priority (Hot / Warm / Cold) on new leads. It never sends anything by itself; every result is marked \"AI draft\". Fair use: included in every plan up to the monthly cap; an alert at 80%, and the AI stops at 100% until next month.",
+   "fieldname": "ai_section",
+   "fieldtype": "Section Break",
+   "label": "AI"
+  },
+  {
+   "default": "1",
+   "fieldname": "ai_enabled",
+   "fieldtype": "Check",
+   "label": "AI on"
+  },
+  {
+   "default": "5",
+   "description": "US dollars a month for this workspace (fair use).",
+   "fieldname": "ai_cap",
+   "fieldtype": "Float",
+   "label": "Monthly AI cap (US$)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_ai",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ai_month",
+   "fieldtype": "Data",
+   "label": "Month",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ai_spend_month",
+   "fieldtype": "Float",
+   "label": "AI spend this month (US$)",
+   "precision": "4",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ai_alert_80",
+   "fieldtype": "Check",
+   "label": "80% alert sent",
+   "read_only": 1
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-06 13:00:00.000000",
+ "modified": "2026-12-03 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dezino360",
  "name": "Dezino360 Settings",

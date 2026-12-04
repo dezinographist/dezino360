@@ -15,6 +15,7 @@
   "email",
   "phone",
   "visitor_time_zone",
+  "language",
   "section_cal",
   "calendar_provider",
   "calendar_event_id",
@@ -88,6 +89,13 @@
    "read_only": 1
   },
   {
+   "description": "The language of the confirmation and reminders.",
+   "fieldname": "language",
+   "fieldtype": "Data",
+   "label": "Language",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_cal",
    "fieldtype": "Section Break",
    "label": "Calendar"
@@ -140,7 +148,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-01 08:00:00.000000",
+ "modified": "2026-12-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dezino360",
  "name": "Dezino360 Booking",

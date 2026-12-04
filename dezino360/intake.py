@@ -9,7 +9,8 @@ The request is refused (and logged in "Dezino360 Intake Log") when:
     - the signature doesn't match;
     - the timestamp is more than 5 minutes old (or in the future);
     - the same signed request was already received (replay);
-    - the body isn't JSON, or has no valid email, or an unknown source.
+    - the body isn't JSON, or has no valid email, or an unknown source. A Phone lead may come without an email
+      when it has a phone number (a caller who gave no email; owner, 17 Nov 2026).
 A lead whose email or phone is already in the CRM is not created again: the new details go on
 the existing lead as a note ("duplicate"). Nothing here ever blocks the Worker's Zoho path.
 
@@ -24,6 +25,8 @@ import re
 import time
 
 import frappe
+
+from dezino360 import languages
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, now_datetime
 
@@ -115,17 +118,20 @@ def find_duplicate(email, phone):
 
 def save_lead(data):
 	email = clean(data.get("email")).lower()
-	if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", email):
-		raise Refused("no valid email", 400)
 	source = clean(data.get("source"), 60)
+	phone = clean(data.get("phone"), 40)
+	if not email and source == "Phone":
+		if not 8 <= len(re.sub(r"\D", "", phone)) <= 15:
+			raise Refused("no valid email or phone number", 400)
+	elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", email):
+		raise Refused("no valid email", 400)
 	if source not in SOURCES:
 		raise Refused(f"unknown source {source!r}", 400)
-	phone = clean(data.get("phone"), 40)
 	first, last = clean(data.get("first_name")), clean(data.get("last_name"))
 	if not first and data.get("name"):
 		first, _, last = clean(data.get("name")).partition(" ")
 	fields = {
-		"first_name": first or email.split("@")[0],
+		"first_name": first or (email.split("@")[0] if email else "Caller"),
 		"last_name": last,
 		"email": email,
 		"mobile_no": phone,
@@ -138,11 +144,17 @@ def save_lead(data):
 		"utm_source": clean(data.get("utm_source")),
 		"utm_medium": clean(data.get("utm_medium")),
 		"utm_campaign": clean(data.get("utm_campaign")),
+		"city_state": clean(data.get("city"), 80),  # the form's "City and state" (owner, 23 Nov 2026)
+		# "es" / "Spanish" / "hi" / ...: the lead's own language; their instant reply goes in it when the workspace has it
+		"d360_language": languages.name_of(clean(data.get("language"), 20)),
 	}
 	message = str(data.get("message") or "").strip()[:4000]
 	frappe.set_user("Administrator")  # the signature proved the sender; save as the system
 
 	existing = find_duplicate(email, phone)
+	if existing and fields.get("city_state") and not frappe.db.get_value("CRM Lead", existing, "city_state"):
+		# A repeat inquiry fills an empty City and State (owner, 1 Dec 2026); a filled one is never overwritten.
+		frappe.db.set_value("CRM Lead", existing, "city_state", fields["city_state"])
 	if existing:
 		lines = [f"Repeat inquiry from the website ({source})."]
 		lines += [f"{k}: {v}" for k, v in fields.items() if v and k not in ("source",)]

@@ -1,0 +1,125 @@
+{
+ "actions": [],
+ "autoname": "format:CON-{#####}",
+ "creation": "2026-12-03 12:00:00.000000",
+ "description": "The Agency Console's log: every action (who, when, what, result). Actions that change the server are run by the server's console runner (hub-console-runner) and their result is written back here.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "in_create": 1,
+ "module": "Dezino360",
+ "name": "Dezino Console Action",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "modified": "2026-12-04 07:31:47.002365",
+ "modified_by": "Administrator",
+ "links": [],
+ "states": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 0,
+ "title_field": "summary",
+ "fields": [
+  {
+   "fieldname": "action",
+   "fieldtype": "Select",
+   "label": "Action",
+   "in_list_view": 1,
+   "read_only": 1,
+   "options": "create_demo\ncreate_client\ndemo_phone\nclear_samples\npause\nresume\ndelete\nexport\nlink_number\nunlink_number"
+  },
+  {
+   "fieldname": "workspace",
+   "fieldtype": "Data",
+   "label": "Workspace",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Queued\nRunning\nDone\nFailed\nRefused",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Data",
+   "label": "Summary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Asked by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "requested_at",
+   "fieldtype": "Datetime",
+   "label": "Asked at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "label": "Started",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finished_at",
+   "fieldtype": "Datetime",
+   "label": "Finished",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_details",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "params",
+   "fieldtype": "Code",
+   "label": "Details",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result",
+   "fieldtype": "Long Text",
+   "label": "Result",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Dezino Agency"
+  }
+ ],
+ "field_order": [
+  "action",
+  "workspace",
+  "status",
+  "summary",
+  "column_break_1",
+  "requested_by",
+  "requested_at",
+  "started_at",
+  "finished_at",
+  "section_details",
+  "params",
+  "result"
+ ]
+}

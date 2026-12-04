@@ -18,6 +18,15 @@ for _n in (1, 2, 3):
 	)
 
 
+# The instant reply (day 0): its own texts, plus the follow-ups' names, links and address.
+INSTANT_REPLY_FIELDS = {
+	**{f: l for f, l in FOLLOW_UP_FIELDS.items() if not f.startswith("fu")},
+	"ir_subject": "Instant reply subject",
+	"ir_body": "Instant reply body",
+	"ir_button": "Instant reply button text",
+}
+
+
 def is_filled(value):
 	"""True if a setting has visible text (a text editor's empty value is just HTML tags)."""
 	from frappe.utils import strip_html
@@ -27,12 +36,27 @@ def is_filled(value):
 
 class Dezino360Settings(Document):
 	def validate(self):
+		from dezino360 import ses
+
+		ses.resumed(self)
 		if self.follow_ups:
 			missing = [label for field, label in FOLLOW_UP_FIELDS.items() if not is_filled(self.get(field))]
 			if missing:
 				frappe.throw(
 					_("Follow-ups can't be switched on until these are filled in: {0}").format(", ".join(missing))
 				)
+		if (self.follow_ups or self.instant_reply) and not self.lead_emails_from:
+			frappe.throw(
+				_("Set \"Only for leads created from\" (the switch time) before switching on the instant reply or follow-ups.")
+			)
+		if self.instant_reply:
+			missing = [label for field, label in INSTANT_REPLY_FIELDS.items() if not is_filled(self.get(field))]
+			if missing:
+				frappe.throw(_("The instant reply can't be switched on until these are filled in: {0}").format(", ".join(missing)))
+			drafts = [label for field, label in {**INSTANT_REPLY_FIELDS, "ir_after_button": "Instant reply text after the button"}.items()
+				if "DRAFT" in (self.get(field) or "")]
+			if drafts:
+				frappe.throw(_("The instant reply can't be switched on while these still say DRAFT: {0}").format(", ".join(drafts)))
 		if self.booking_enabled:
 			missing = [label for field, label in {"booking_title": "Call name", "business_name": "Business name",
 				"booking_time_zone": "Time zone", "booking_days": "Days", "privacy_url": "Privacy policy link"}.items() if not is_filled(self.get(field))]
@@ -55,6 +79,39 @@ class Dezino360Settings(Document):
 			if missing:
 				frappe.throw(_("The receptionist can't be switched on until these are filled in: {0}").format(", ".join(missing)))
 			self.check_time_zone()
+		self.check_welcome()
+		self.check_voices()
+
+	def on_update(self):
+		# The footer's "Source code" link shows at once on cached pages too.
+		from frappe.website.utils import clear_cache
+
+		clear_cache()
+
+	def check_welcome(self):
+		"""Every call starts by saying it's an AI and that it's recorded (guardrails; owner, 1 Dec 2026)."""
+		import re
+
+		w = " ".join((self.voice_welcome or "").split())
+		self.voice_welcome = w
+		if w and not (re.search(r"\bAI\b", w) and re.search(r"\brecorded\b", w, re.I)):
+			frappe.throw(_("The welcome line must say the receptionist is an AI assistant and that the call is recorded."))
+
+	def check_voices(self):
+		"""The receptionist's voices (owner, 3 Dec 2026: Deepgram only): a Deepgram voice name for its language, speed 0.7-1.5."""
+		from frappe.utils import flt
+
+		from dezino360 import languages
+
+		for code, label in (("en", _("English")), ("hi", _("Hindi"))):
+			name = (self.get(f"voice_voice_{code}") or "").strip().lower()
+			if name and not languages.VOICE_FORM[code].match(name):
+				frappe.throw(_("The {0} voice must be a Deepgram {0} voice name, for example {1}.").format(
+					label, languages.DEFAULT_VOICES[code][0]))
+			self.set(f"voice_voice_{code}", name)
+			speed = self.get(f"voice_speed_{code}")
+			if speed not in (None, "") and flt(speed) and not languages.SPEED_RANGE[0] <= flt(speed) <= languages.SPEED_RANGE[1]:
+				frappe.throw(_("The {0} voice speed must be between 0.7 and 1.5.").format(label))
 
 	def check_time_zone(self):
 		try:

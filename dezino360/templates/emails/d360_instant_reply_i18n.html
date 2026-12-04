@@ -1,0 +1,12 @@
+{#- The instant reply in the lead's own language (Spanish or Hindi; owner, 2 Dec 2026). Same layout as
+    d360_instant_reply.html (English, unchanged). The workspace writes its own texts in Settings → "Emails in other
+    languages"; the greeting, sign-off and footer come from dezino360/languages.py (DRAFT until a fluent speaker
+    approves them). Every value is escaped in Python before it gets here. -#}
+<div lang="{{ lang }}" style="max-width:600px;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222222;">
+<p style="margin:0 0 14px;">{{ hello | safe }}</p>
+{{ body | safe }}
+<p style="margin:18px 0 18px;"><a href="{{ booking_url }}" style="display:inline-block;background:#7a004b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:6px;">{{ button }}</a></p>
+{{ after_button | safe }}
+<p style="margin:0 0 24px;">{{ regards | safe }}<br>{{ signature }}</p>
+<p style="margin:0;font-size:12px;color:#777777;">{{ business_name }}, {{ postal_address }}. {{ footer | safe }}</p>
+</div>

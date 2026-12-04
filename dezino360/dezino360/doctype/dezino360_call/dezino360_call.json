@@ -16,6 +16,8 @@
   "booking",
   "email_consent",
   "call_id",
+  "junk",
+  "junk_reported",
   "section_text",
   "summary",
   "transcript",
@@ -94,6 +96,22 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "description": "A robocall, recorded message or silent call: no email address given and the summary says so (the same rule as the website's phone line, 17 Nov 2026). Listed in the daily junk-call email instead of a call email.",
+   "fieldname": "junk",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Junk call",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "junk_reported",
+   "fieldtype": "Check",
+   "label": "In a daily junk-call email",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_text",
    "fieldtype": "Section Break",
    "label": "What was said"
@@ -118,7 +136,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-05 10:00:00.000000",
+ "modified": "2026-12-01 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Dezino360",
  "name": "Dezino360 Call",

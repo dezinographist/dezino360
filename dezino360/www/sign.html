@@ -1,0 +1,114 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block style %}
+<style>
+.d360-sign{max-width:760px;margin:24px auto 48px;padding:0 16px;font-family:Raleway,"Noto Sans Devanagari",sans-serif;color:#222}
+.d360-sign header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.d360-sign header img{height:40px}
+.d360-sign .biz{font-weight:700;font-size:1.1rem;color:#3d0026}
+.d360-sign h1{font-size:1.4rem;color:#3d0026;margin:8px 0}
+.d360-sign .draft{color:#a00;font-weight:700}
+.d360-sign .doc{border:1px solid #e3d6dc;border-radius:8px;padding:20px;background:#fff;line-height:1.6;max-height:60vh;overflow:auto}
+.d360-sign .panel{margin-top:20px;padding:16px;border-radius:8px;background:#fff7ea;border:1px solid #ffe7c2}
+.d360-sign label{display:block;margin:10px 0 4px;font-weight:600}
+.d360-sign input[type=text]{width:100%;max-width:420px;padding:8px;border:1px solid #ccc;border-radius:6px;font-size:1rem}
+.d360-sign canvas{border:1px dashed #7a004b;border-radius:6px;background:#fff;width:100%;max-width:520px;height:160px;touch-action:none}
+.d360-sign .consent{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.d360-sign button{background:#7a004b;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:1rem;cursor:pointer;margin:12px 8px 0 0}
+.d360-sign button.light{background:#fff;color:#7a004b;border:1px solid #7a004b}
+.d360-sign .err{color:#a00;margin-top:8px}
+.d360-sign .ok{color:#185c2e;font-weight:600}
+.d360-sign .small{font-size:.85rem;color:#555}
+</style>
+{% endblock %}
+
+{% block page_content %}
+<section class="d360-sign">
+{% if not found %}
+	<h1>{{ _("This link isn't valid") }}</h1>
+	<p>{{ _("Please use the link in your email, or ask the sender for a new one.") }}</p>
+{% else %}
+	<header>{% if logo %}<img src="{{ logo | e }}" alt="">{% endif %}<span class="biz">{{ business | e }}</span></header>
+	<h1>{{ doc.title | e }}</h1>
+	{% if doc.is_draft_wording %}<p class="draft">DRAFT</p>{% endif %}
+	<div class="doc">{{ doc.body }}</div>
+
+	{% if can_sign %}
+	<div class="panel" id="d360-form">
+		<label class="consent"><input type="checkbox" id="d360-consent"> <span>{{ consent }}</span></label>
+		<label for="d360-name">{{ "आपका पूरा नाम" if hindi else "Your full name" }}</label>
+		<input type="text" id="d360-name" autocomplete="name" value="">
+		<label>{{ "यहाँ हस्ताक्षर करें" if hindi else "Draw your signature" }}</label>
+		<canvas id="d360-pad" width="1040" height="320"></canvas>
+		<div><button type="button" class="light" id="d360-clear">{{ "मिटाएँ" if hindi else "Clear" }}</button></div>
+		{% if require_code %}
+		<label for="d360-code">{{ "ईमेल से मिला कोड" if hindi else "Code from your email" }}</label>
+		<input type="text" id="d360-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+		<div><button type="button" class="light" id="d360-getcode">{{ "कोड भेजें" if hindi else "Email me a code" }}</button></div>
+		{% endif %}
+		<div>
+			<button type="button" id="d360-sign">{{ "हस्ताक्षर करें" if hindi else "Sign" }}</button>
+			<button type="button" class="light" id="d360-decline">{{ "अस्वीकार करें" if hindi else "Decline" }}</button>
+		</div>
+		<p class="err" id="d360-err" role="alert"></p>
+		<p class="small">{{ "हस्ताक्षर के समय, आपका IP पता और ब्राउज़र रिकॉर्ड किए जाते हैं।" if hindi else
+			"When you sign, the time, your IP address and your browser are recorded with the document." }}</p>
+	</div>
+	<p class="ok" id="d360-done" hidden></p>
+	{% elif doc.status == "Signed" %}
+	<p class="ok">{{ "आपने इस पर हस्ताक्षर कर दिए हैं। हस्ताक्षरित कॉपी ईमेल से आएगी।" if hindi else
+		"You've signed this. The signed copy will come to you by email." }}</p>
+	{% elif doc.status == "Declined" %}
+	<p>{{ "आपने यह दस्तावेज़ अस्वीकार किया है।" if hindi else "You declined this document." }}</p>
+	{% else %}
+	<p>{{ "यह लिंक अब काम नहीं करता। भेजने वाले से नया लिंक माँगें।" if hindi else
+		"This link has expired. Please ask the sender for a new one." }}</p>
+	{% endif %}
+{% endif %}
+</section>
+{% endblock %}
+
+{% block script %}
+{% if found and can_sign %}
+<script>
+(function () {
+	var CSRF = {{ csrf_token | tojson }};
+	var token = {{ token | tojson }}, hindi = {{ (1 if hindi else 0) }};
+	var pad = document.getElementById("d360-pad"), ctx = pad.getContext("2d"), drawing = false, inked = false;
+	ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.strokeStyle = "#1a1a1a";
+	function pos(e) { var r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; }
+	pad.addEventListener("pointerdown", function (e) { drawing = true; pad.setPointerCapture(e.pointerId); var p = pos(e); ctx.beginPath(); ctx.moveTo(p[0], p[1]); });
+	pad.addEventListener("pointermove", function (e) { if (!drawing) return; var p = pos(e); ctx.lineTo(p[0], p[1]); ctx.stroke(); inked = true; });
+	["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { pad.addEventListener(n, function () { drawing = false; }); });
+	document.getElementById("d360-clear").onclick = function () { ctx.clearRect(0, 0, pad.width, pad.height); inked = false; };
+	var err = document.getElementById("d360-err");
+	function post(method, data) {
+		var body = new URLSearchParams(data); body.append("token", token);
+		return fetch("/api/method/dezino360.contracts." + method, { method: "POST", body: body,
+			headers: { "X-Frappe-CSRF-Token": CSRF } })
+			.then(function (r) { return r.json().then(function (d) { if (!r.ok) { var m = d._server_messages ? JSON.parse(JSON.parse(d._server_messages)[0]).message : (hindi ? "कुछ गड़बड़ हुई। फिर से कोशिश करें।" : "Something went wrong. Please try again."); throw new Error(m); } return d; }); });
+	}
+	function done(msg) { document.getElementById("d360-form").hidden = true; var el = document.getElementById("d360-done"); el.textContent = msg; el.hidden = false; }
+	var gc = document.getElementById("d360-getcode");
+	if (gc) gc.onclick = function () { err.textContent = ""; post("send_code", {}).then(function () { err.textContent = hindi ? "कोड आपके ईमेल पर भेज दिया गया है।" : "We've emailed you a code."; }).catch(function (e) { err.textContent = e.message; }); };
+	document.getElementById("d360-sign").onclick = function () {
+		err.textContent = "";
+		if (!document.getElementById("d360-consent").checked) { err.textContent = hindi ? "कृपया सहमति वाला बॉक्स टिक करें।" : "Please tick the box to agree to sign electronically."; return; }
+		if (!inked) { err.textContent = hindi ? "कृपया अपना हस्ताक्षर बनाएँ।" : "Please draw your signature."; return; }
+		var code = document.getElementById("d360-code");
+		post("sign", { typed_name: document.getElementById("d360-name").value, signature: pad.toDataURL("image/png"), consent: 1, code: code ? code.value : "" })
+			.then(function () { done(hindi ? "धन्यवाद, आपने हस्ताक्षर कर दिए हैं। दोनों पक्षों के हस्ताक्षर के बाद हस्ताक्षरित कॉपी ईमेल से आएगी।" : "Thank you, you've signed. Once both sides have signed, the signed copy will come to you by email."); })
+			.catch(function (e) { err.textContent = e.message; });
+	};
+	document.getElementById("d360-decline").onclick = function () {
+		var reason = window.prompt(hindi ? "अस्वीकार करने का कारण (वैकल्पिक):" : "Reason for declining (optional):", "");
+		if (reason === null) return;
+		post("decline", { reason: reason }).then(function () { done(hindi ? "आपने यह दस्तावेज़ अस्वीकार किया है। हमने भेजने वाले को बता दिया है।" : "You've declined this document. We've let the sender know."); })
+			.catch(function (e) { err.textContent = e.message; });
+	};
+})();
+</script>
+{% endif %}
+{% endblock %}

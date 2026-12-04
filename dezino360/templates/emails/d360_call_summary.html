@@ -1,0 +1,14 @@
+{#- Approved by the reviewer on 2 Dec 2026. Sent to "Send alerts to" after each answered call, only when
+    "Email a summary after each call" is on (Dezino360 Settings). Junk calls are left out. -#}
+<p>The AI receptionist answered a call in {{ site }}.</p>
+<table cellpadding="4" style="border-collapse: collapse;">
+	<tr><td><strong>Caller</strong></td><td>{{ (lead and lead.lead_name) or "-" }}</td></tr>
+	<tr><td><strong>Number</strong></td><td>{{ call.from_number or "-" }}</td></tr>
+	<tr><td><strong>Email</strong></td><td>{{ (lead and lead.email) or "-" }}</td></tr>
+	<tr><td><strong>Business</strong></td><td>{{ (lead and lead.organization) or "-" }}</td></tr>
+	<tr><td><strong>Length</strong></td><td>{{ call.minutes }} min</td></tr>
+	<tr><td><strong>Booked</strong></td><td>{{ booked or "No" }}</td></tr>
+	<tr><td><strong>Email permission</strong></td><td>{{ call.email_consent or "-" }}</td></tr>
+</table>
+<p><strong>Summary</strong><br>{{ (call.summary or "No summary.") | e }}</p>
+<p>{% if lead_url %}<a href="{{ lead_url }}">Open the lead</a> · {% endif %}<a href="{{ call_url }}">Open the call (transcript)</a></p>

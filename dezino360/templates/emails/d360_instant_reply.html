@@ -1,0 +1,12 @@
+{#- The instant reply (day 0). Layout approved by the owner, 13 Nov 2026: greeting, the workspace's text, one button
+    (the booking link) in the Dezino360 colours, the text after it, signature, then the business's name and postal
+    address. No unsubscribe or STOP line: it answers the person's own inquiry, once. Every name, link and address comes
+    from the workspace's own settings. -#}
+<div style="max-width:600px;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#222222;">
+<p style="margin:0 0 14px;">Hi {{ lead.first_name or "there" }},</p>
+{{ body | safe }}
+<p style="margin:18px 0 18px;"><a href="{{ booking_url }}" style="display:inline-block;background:#7a004b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:6px;">{{ button }}</a></p>
+{{ after_button | safe }}
+<p style="margin:0 0 24px;">Kind regards,<br>{{ signature }}</p>
+<p style="margin:0;font-size:12px;color:#777777;">{{ business_name }}, {{ postal_address }}. You are receiving this because you sent an inquiry through {{ website }}.</p>
+</div>

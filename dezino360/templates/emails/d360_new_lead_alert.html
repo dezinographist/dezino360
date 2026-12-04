@@ -8,6 +8,7 @@
 	<tr><td><strong>Plan of interest</strong></td><td>{{ lead.plan_of_interest or "-" }}</td></tr>
 	<tr><td><strong>Market</strong></td><td>{{ lead.market or "-" }}</td></tr>
 	<tr><td><strong>Consent to contact</strong></td><td>{{ "Yes" if lead.consent_to_contact else "No" }}</td></tr>
+	<tr><td><strong>City and state</strong></td><td>{{ lead.city_state or "-" }}</td></tr>
 	<tr><td><strong>First-touch page</strong></td><td>{{ lead.first_touch_page or "-" }}</td></tr>
 	<tr><td><strong>UTM</strong></td><td>{{ lead.utm_source or "-" }} / {{ lead.utm_medium or "-" }} / {{ lead.utm_campaign or "-" }}</td></tr>
 </table>

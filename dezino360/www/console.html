@@ -1,0 +1,207 @@
+{% extends "templates/web.html" %}
+
+{%- block title -%}Agency Console | Dezino360{%- endblock -%}
+
+{% block style %}
+<style>
+.d360c{max-width:1280px;margin:24px auto;padding:0 16px;font-family:Raleway,sans-serif;color:#222}
+.d360c h1{font-size:1.6rem;color:#3d0026;margin:0 0 4px}.d360c h2{font-size:1.15rem;color:#3d0026;margin:28px 0 10px}
+.d360c .muted{color:#666;font-size:.88rem}
+.d360c table{width:100%;border-collapse:collapse;font-size:.86rem}
+.d360c th{text-align:left;background:#3d0026;color:#fff;padding:7px 8px;font-weight:600;white-space:nowrap}
+.d360c td{padding:7px 8px;border-bottom:1px solid #eee;vertical-align:top}
+.d360c tr:hover td{background:#fff8ee}
+.d360c .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:.78rem;background:#ffe7c2;color:#3d0026}
+.d360c .pill.paused{background:#7a004b;color:#fff}.d360c .pill.demo{background:#ffa51f;color:#3d0026}
+.d360c button,.d360c .btn{background:#7a004b;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer;text-decoration:none;display:inline-block;margin:2px 2px 2px 0}
+.d360c button.light,.d360c .btn.light{background:#ffe7c2;color:#3d0026}.d360c button.danger{background:#fff;color:#a40000;border:1px solid #a40000}
+.d360c button:disabled{opacity:.5;cursor:default}
+.d360c form{background:#fffaf3;border:1px solid #ffe7c2;border-radius:10px;padding:14px;display:none;margin:10px 0}
+.d360c form.open{display:block}
+.d360c label{display:block;font-size:.82rem;margin:8px 0 2px;color:#3d0026;font-weight:600}
+.d360c input,.d360c select{width:100%;max-width:360px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font:inherit}
+.d360c .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:4px 18px}
+.d360c .days label{display:inline-block;font-weight:400;margin-right:10px}.d360c .days input{width:auto}
+.d360c #msg{margin:10px 0;padding:10px;border-radius:6px;display:none}.d360c #msg.ok{display:block;background:#eef8ee}.d360c #msg.err{display:block;background:#fdeaea}
+.d360c .scroll{overflow-x:auto}
+.d360c details.how{background:#fffaf3;border:1px solid #ffe7c2;border-radius:10px;padding:8px 14px;margin:8px 0;font-size:.88rem}
+.d360c details.how summary{cursor:pointer;font-weight:600;color:#3d0026}.d360c details.how ol{margin:8px 0 4px 18px;padding:0}
+.d360c details.how li{margin:3px 0}.d360c code{background:#ffe7c2;padding:1px 5px;border-radius:4px;font-size:.82rem;word-break:break-all}
+</style>
+{% endblock %}
+
+{% block page_content %}
+<div class="d360c">
+	<h1>Agency Console</h1>
+	<p class="muted">Every workspace at a glance. Figures refresh every 10 minutes; actions run on the server within a minute and are logged below (who, when, what).</p>
+	<div id="msg"></div>
+
+	<p>
+		<button onclick="toggle('f-demo')">Create a demo</button>
+		<button onclick="toggle('f-client')">Create a client workspace</button>
+		<span style="margin-left:14px">Demo phone <strong>+1 484 481 8434</strong> rings: <strong id="phone-now">…</strong></span>
+		<select id="phone-to" style="width:auto"></select> <button class="light" onclick="phone()">Point it there</button>
+	</p>
+
+	<form id="f-demo" onsubmit="return send(event,'create_demo')">
+		<div class="grid">
+			<div><label>Name in the address (slug)</label><input name="slug" required pattern="[a-z0-9-]{2,30}" placeholder="flamco"></div>
+			<div><label>Business name</label><input name="business" required maxlength="80"></div>
+			<div><label>Industry</label><input name="industry" required maxlength="120"></div>
+			<div><label>Contact first name</label><input name="first_name" required maxlength="40"></div>
+			<div><label>Contact last name</label><input name="last_name" maxlength="40"></div>
+			<div><label>Contact email (their login)</label><input name="email" type="email" required></div>
+			<div><label>Logo URL (https, optional)</label><input name="logo_url" type="url" placeholder="https://…"></div>
+			<div><label>Language option</label><select name="language_option">{% for o in offered %}<option>{{ o }}</option>{% endfor %}</select></div>
+			<div><label>Real email (allow-list: the contact and grow@dezino360.com)</label><select name="real_email"><option value="0">No: catcher only</option><option value="1">Yes</option></select></div>
+			<div><label>Time zone</label><input name="time_zone" value="America/Chicago" required></div>
+			<div><label>Booking hours</label><input name="booking_start" value="09:00" style="max-width:90px"> to <input name="booking_end" value="17:00" style="max-width:90px"></div>
+		</div>
+		<label>Booking days</label>
+		<div class="days">{% for d in days %}<label><input type="checkbox" name="booking_days" value="{{ d }}" {% if d not in ('Sat','Sun') %}checked{% endif %}> {{ d }}</label>{% endfor %}</div>
+		<p><button type="submit">Create the demo</button> <span class="muted">About 5 minutes. The contact's password goes to the show-once screen.</span></p>
+	</form>
+
+	<form id="f-client" onsubmit="return send(event,'create_client')">
+		<div class="grid">
+			<div><label>Name in the address (slug)</label><input name="slug" required pattern="[a-z0-9-]{2,30}"></div>
+			<div><label>Client's business name</label><input name="client_name" required maxlength="80"></div>
+			<div><label>Admin first name</label><input name="first_name" required></div>
+			<div><label>Admin last name</label><input name="last_name"></div>
+			<div><label>Admin email (their login)</label><input name="email" type="email" required></div>
+		</div>
+		<p><button type="submit">Create the workspace</button> <span class="muted">Same safety as hub-new-client: its own database, login through app.dezino360.com, nothing switched on.</span></p>
+	</form>
+
+	<h2>Workspaces</h2>
+	<div class="scroll"><table>
+		<thead><tr><th>Workspace</th><th>Kind</th><th>Created</th><th>Plan</th><th>Languages</th><th>Receptionist</th><th>Email</th><th>Phone</th><th>AI</th><th>Last activity</th><th>Status</th><th>Actions</th></tr></thead>
+		<tbody id="rows"><tr><td colspan="12" class="muted">Loading…</td></tr></tbody>
+	</table></div>
+
+	<h2>Phone numbers</h2>
+	<p class="muted">A client's own US number answered by Daisy for one workspace. The number stays with the client's (or our) phone provider,
+		which sends its calls to our LiveKit address <code id="sip-uri">…</code>. Link it here, then point it there at the provider
+		(steps below). Changes run within a minute. <span id="phones-at"></span></p>
+	<p><button onclick="toggle('f-number')">Link a number</button></p>
+	<form id="f-number" onsubmit="return send(event,'link_number')">
+		<div class="grid">
+			<div><label>Provider</label><select name="provider" id="provider-sel" onchange="howTo(this.value)"></select></div>
+			<div><label>Number (US)</label><input name="number" required placeholder="+1 484 555 0100"></div>
+			<div><label>Workspace it rings</label><select name="workspace" id="number-ws"></select></div>
+		</div>
+		<p><button type="submit">Link the number</button> <span class="muted">Linking an existing number to another workspace moves it.
+			The agency line and the demo line are not changed here.</span></p>
+	</form>
+	<div class="scroll"><table>
+		<thead><tr><th>Number</th><th>Provider</th><th>Rings</th><th>Note</th><th>Actions</th></tr></thead>
+		<tbody id="phones"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+	</table></div>
+
+	<details class="how" id="how-Telnyx"><summary>How to point a Telnyx number here (once per number)</summary><ol>
+		<li>Telnyx portal → Voice → <strong>SIP Trunking</strong>. The first time only: <strong>Create</strong> a connection named
+			<code>Dezino360 LiveKit</code>, type <strong>FQDN</strong>; add the FQDN <code>3zttafimc07.sip.livekit.cloud</code>, port 5060.
+			Inbound: destination and origination number format <strong>+E.164</strong>, SIP transport <strong>TCP</strong>,
+			codecs G.722 and G.711U. Save.</li>
+		<li>Numbers → My Numbers → the client's number → <strong>Connection or App</strong>: <code>Dezino360 LiveKit</code> → Save.</li>
+		<li>Never for +1 743 777 7976: the agency line stays on its website app until the switch date.</li>
+		<li>Call the number: Daisy answers with the workspace's welcome line.</li></ol></details>
+	<details class="how" id="how-Twilio"><summary>How to point a Twilio number here (once per number)</summary><ol>
+		<li>Twilio console → Elastic SIP Trunking → Trunks. The first time only: <strong>Create new SIP Trunk</strong> named
+			<code>Dezino360 LiveKit</code>; Origination → <strong>Add new Origination URI</strong>: <code id="sip-uri-tw">…</code>,
+			priority 10, weight 10. Save.</li>
+		<li>The trunk → <strong>Numbers</strong> → Add an existing number → the client's number.</li>
+		<li>Call the number: Daisy answers with the workspace's welcome line.</li></ol></details>
+	<details class="how" id="how-Plivo"><summary>How to point a Plivo number here (once per number)</summary><ol>
+		<li>Plivo console → Zentrunk (SIP Trunking) → Inbound Trunks. The first time only: create an <strong>Origination URI</strong>
+			<code id="sip-uri-pl">…</code>, then an <strong>inbound trunk</strong> <code>Dezino360 LiveKit</code> with it as the primary URI.</li>
+		<li>Phone Numbers → the client's number → <strong>Application type</strong>: Zentrunk → the trunk <code>Dezino360 LiveKit</code> → Update.</li>
+		<li>Call the number: Daisy answers with the workspace's welcome line.</li></ol></details>
+	<p class="muted">India numbers (Exotel, Plivo India, Telnyx India) aren't offered here: Indian rules need the receptionist hosted in
+		India. Planned, not built (docs/PHONE-NUMBERS-INDIA-PLAN.md).</p>
+
+	<h2>Log</h2>
+	<div class="scroll"><table>
+		<thead><tr><th>When</th><th>Who</th><th>What</th><th>Status</th><th>Result</th></tr></thead>
+		<tbody id="log"></tbody>
+	</table></div>
+</div>
+
+<script>
+const CSRF = {{ csrf_token | tojson }};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const show = (text, ok) => { const m = document.getElementById("msg"); m.className = ok ? "ok" : "err"; m.textContent = text; };
+function toggle(id) { document.getElementById(id).classList.toggle("open"); }
+async function call(method, params) {
+	const r = await fetch("/api/method/dezino360.console." + method, { method: params ? "POST" : "GET",
+		headers: { "X-Frappe-CSRF-Token": CSRF, "Content-Type": "application/json" }, body: params ? JSON.stringify(params) : undefined });
+	const j = await r.json().catch(() => ({}));
+	if (!r.ok) { let e = "Refused"; try { e = JSON.parse(JSON.parse(j._server_messages)[0]).message; } catch (x) {} throw new Error(e); }
+	return j.message;
+}
+async function act(action, params) {
+	try { const m = await call("request", { action, params: JSON.stringify(params) }); show("Asked: " + m.summary + ". It runs within a minute; see the log.", true); load(); }
+	catch (e) { show(e.message, false); }
+}
+function send(ev, action) {
+	ev.preventDefault();
+	const f = new FormData(ev.target), p = {};
+	for (const [k, v] of f.entries()) { if (k === "booking_days") (p[k] = p[k] || []).push(v); else p[k] = v; }
+	act(action, p); return false;
+}
+function howTo(p) { document.querySelectorAll("details.how").forEach((d) => { d.open = d.id === "how-" + p; }); }
+function unlink(n) { if (confirm("Unlink " + n + "?\n\nCalls to it stop reaching Daisy at once.")) act("unlink_number", { number: n }); }
+function phone() { const w = document.getElementById("phone-to").value; if (w) act("demo_phone", { workspace: w }); }
+function del(w) {
+	const typed = prompt("Delete " + w + ".dezino360.com?\n\nIt is exported first (database and files), then removed for good.\nType the workspace's name to confirm:");
+	if (typed === null) return; act("delete", { workspace: w, confirm: typed });
+}
+async function load() {
+	let s; try { s = await call("state"); } catch (e) { show(e.message, false); return; }
+	document.getElementById("phone-now").textContent = s.demo_phone_on || "the test workspace";
+	const sel = document.getElementById("phone-to");
+	sel.innerHTML = s.workspaces.filter((w) => w.kind === "Demo").map((w) => `<option value="${esc(w.workspace)}">${esc(w.client_name || w.workspace)}</option>`).join("");
+	const sip = s.sip_uri || "";
+	["sip-uri", "sip-uri-tw", "sip-uri-pl"].forEach((id) => { document.getElementById(id).textContent = sip; });
+	const ps = document.getElementById("provider-sel");
+	if (!ps.options.length) { ps.innerHTML = (s.providers || []).map((p) => `<option>${esc(p)}</option>`).join(""); howTo(ps.value); }
+	const nw = document.getElementById("number-ws"), keep = nw.value;
+	nw.innerHTML = s.workspaces.filter((w) => w.status !== "Paused").map((w) => `<option value="${esc(w.workspace)}">${esc(w.client_name || w.workspace)} (${esc(w.site)})</option>`).join("");
+	if (keep) nw.value = keep;
+	document.getElementById("phones-at").textContent = s.phones_error ? "Could not read LiveKit: " + s.phones_error
+		: (s.phones_at ? "List as of " + String(s.phones_at).slice(0, 16) + "." : "");
+	const fmt = (n) => String(n).replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "+1 $1 $2 $3");
+	document.getElementById("phones").innerHTML = (s.phones || []).map((r) => `<tr><td><strong>${esc(fmt(r.number))}</strong></td>
+		<td>${esc(r.provider)}</td><td>${esc(r.site || "nothing")}</td><td class="muted">${esc(r.note || "")}</td>
+		<td>${r.kind === "client" ? `<button class="danger" onclick='unlink(${JSON.stringify(r.number)})'>Unlink</button>` : ""}</td></tr>`).join("")
+		|| '<tr><td colspan="5" class="muted">No list yet (it refreshes every 10 minutes).</td></tr>';
+	const a = s.agency || {};
+	const agencyRow = a.site ? `<tr><td><strong>Dezino360 (agency)</strong><br><span class="muted">${esc(a.site)}</span></td>
+		<td>Agency</td><td></td><td></td><td>${esc(a.language_option || "")}</td>
+		<td>${a.receptionist_on ? `on · ${Number(a.minutes_used || 0).toFixed(1)}${a.minutes_plan ? " / " + a.minutes_plan : ""} min` : "off"}</td>
+		<td>${esc(a.email_mode || "")}</td><td>${esc(a.phone_number || "")}</td><td>${a.ai_on ? `on · $${Number(a.ai_spend || 0).toFixed(2)}` : "off"}</td>
+		<td>${esc((a.last_activity || "").slice(0, 16))}<br><span class="muted">${Number(a.leads || 0)} leads</span></td>
+		<td><span class="pill">Active</span></td><td><a class="btn" href="https://${esc(a.site)}/crm" target="_blank" rel="noopener">Open</a></td></tr>` : "";
+	document.getElementById("rows").innerHTML = agencyRow + s.workspaces.map((w) => {
+		const paused = w.status === "Paused";
+		const rec = w.receptionist_on ? `on · ${Number(w.minutes_used || 0).toFixed(1)}${w.minutes_plan ? " / " + w.minutes_plan : ""} min` : "off";
+		const ai = w.ai_on ? `on · $${Number(w.ai_spend || 0).toFixed(2)}` : "off";
+		const btn = (a, label, cls) => `<button class="${cls || "light"}" onclick='act("${a}", {workspace: ${JSON.stringify(w.workspace)}})'>${label}</button>`;
+		return `<tr><td><strong>${esc(w.client_name || w.workspace)}</strong><br><span class="muted">${esc(w.site)}</span></td>
+			<td>${w.kind === "Demo" ? '<span class="pill demo">Demo</span>' : esc(w.kind || "")}</td><td>${esc(w.created_on || "")}</td>
+			<td>${esc(w.plan || "")}</td><td>${esc(w.language_option || "")}</td><td>${rec}</td><td>${esc(w.email_mode || "")}</td>
+			<td>${esc(w.phone_number || "")}</td><td>${ai}</td><td>${esc((w.last_activity || "").slice(0, 16))}<br><span class="muted">${Number(w.leads || 0)} leads</span></td>
+			<td><span class="pill ${paused ? "paused" : ""}">${esc(w.status)}</span></td>
+			<td><a class="btn" href="https://${esc(w.site)}/crm" target="_blank" rel="noopener">Open</a>
+			${paused ? btn("resume", "Resume") : btn("pause", "Pause")}
+			${w.kind === "Demo" ? btn("clear_samples", "Clear sample leads") : ""}
+			${btn("export", "Export")}
+			<button class="danger" onclick='del(${JSON.stringify(w.workspace)})'>Delete…</button></td></tr>`;
+	}).join("") || '<tr><td colspan="12" class="muted">No workspaces yet.</td></tr>';
+	document.getElementById("log").innerHTML = s.actions.map((a) => `<tr><td>${esc((a.requested_at || "").slice(0, 16))}</td>
+		<td>${esc(a.requested_by)}</td><td>${esc(a.summary)}</td><td>${esc(a.status)}</td>
+		<td><details><summary class="muted">details</summary><pre style="white-space:pre-wrap;font-size:.75rem">${esc(a.result)}</pre></details></td></tr>`).join("");
+}
+load(); setInterval(load, 20000);
+</script>
+{% endblock %}

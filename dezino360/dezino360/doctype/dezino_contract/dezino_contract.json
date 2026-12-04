@@ -1,0 +1,347 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Dezino360",
+ "name": "Dezino Contract",
+ "description": "A contract sent for e-signature from a lead or deal, with its audit trail (owner, 3 Dec 2026; part F). Signing page: /sign.",
+ "links": [],
+ "states": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nSent\nViewed\nSigned\nDeclined\nExpired",
+   "default": "Draft",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "template",
+   "fieldtype": "Link",
+   "label": "Template",
+   "options": "Dezino Contract Template",
+   "read_only": 1
+  },
+  {
+   "fieldname": "language",
+   "fieldtype": "Select",
+   "label": "Language",
+   "options": "English\nHindi",
+   "default": "English"
+  },
+  {
+   "fieldname": "is_draft_wording",
+   "fieldtype": "Check",
+   "label": "Draft wording",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "For (type)",
+   "options": "DocType",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "For",
+   "options": "reference_doctype",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "signer_name",
+   "fieldtype": "Data",
+   "label": "Signer name"
+  },
+  {
+   "fieldname": "signer_email",
+   "fieldtype": "Data",
+   "label": "Signer email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "require_code",
+   "fieldtype": "Check",
+   "label": "Ask the signer for a code sent by email"
+  },
+  {
+   "fieldname": "expires_on",
+   "fieldtype": "Date",
+   "label": "Signing link expires on"
+  },
+  {
+   "fieldname": "section_body",
+   "fieldtype": "Section Break",
+   "label": "Contract"
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Email subject"
+  },
+  {
+   "fieldname": "body",
+   "fieldtype": "Text Editor",
+   "label": "Contract text"
+  },
+  {
+   "fieldname": "document_sha256",
+   "fieldtype": "Data",
+   "label": "Document SHA-256 (fixed when sent)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_sign",
+   "fieldtype": "Section Break",
+   "label": "Signatures"
+  },
+  {
+   "fieldname": "sent_at",
+   "fieldtype": "Datetime",
+   "label": "Sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "viewed_at",
+   "fieldtype": "Datetime",
+   "label": "First viewed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_name",
+   "fieldtype": "Data",
+   "label": "Signed by (typed name)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_at",
+   "fieldtype": "Datetime",
+   "label": "Signed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_ip",
+   "fieldtype": "Data",
+   "label": "Signer IP",
+   "read_only": 1
+  },
+  {
+   "fieldname": "signed_ua",
+   "fieldtype": "Small Text",
+   "label": "Signer browser",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decline_reason",
+   "fieldtype": "Small Text",
+   "label": "Reason for declining",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_b",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "countersigned_by",
+   "fieldtype": "Link",
+   "label": "Countersigned by (user)",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "countersigned_name",
+   "fieldtype": "Data",
+   "label": "Countersigned by (typed name)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "countersigned_at",
+   "fieldtype": "Datetime",
+   "label": "Countersigned",
+   "read_only": 1
+  },
+  {
+   "fieldname": "final_pdf",
+   "fieldtype": "Attach",
+   "label": "Signed PDF (with certificate)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pdf_sha256",
+   "fieldtype": "Data",
+   "label": "Signed PDF SHA-256",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_audit",
+   "fieldtype": "Section Break",
+   "label": "Audit trail"
+  },
+  {
+   "fieldname": "events",
+   "fieldtype": "Table",
+   "label": "Events",
+   "options": "Dezino Contract Event",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_hidden",
+   "fieldtype": "Section Break",
+   "label": "Private",
+   "hidden": 1
+  },
+  {
+   "fieldname": "token",
+   "fieldtype": "Data",
+   "label": "Signing link key",
+   "hidden": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "signature",
+   "fieldtype": "Long Text",
+   "label": "Signature image",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "countersignature",
+   "fieldtype": "Long Text",
+   "label": "Countersignature image",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "code_hash",
+   "fieldtype": "Data",
+   "label": "Code",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "code_expires",
+   "fieldtype": "Datetime",
+   "label": "Code expires",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "code_tries",
+   "fieldtype": "Int",
+   "label": "Code tries",
+   "hidden": 1,
+   "read_only": 1
+  }
+ ],
+ "field_order": [
+  "title",
+  "status",
+  "template",
+  "language",
+  "is_draft_wording",
+  "column_break_a",
+  "reference_doctype",
+  "reference_name",
+  "signer_name",
+  "signer_email",
+  "require_code",
+  "expires_on",
+  "section_body",
+  "subject",
+  "body",
+  "document_sha256",
+  "section_sign",
+  "sent_at",
+  "viewed_at",
+  "signed_name",
+  "signed_at",
+  "signed_ip",
+  "signed_ua",
+  "decline_reason",
+  "column_break_b",
+  "countersigned_by",
+  "countersigned_name",
+  "countersigned_at",
+  "final_pdf",
+  "pdf_sha256",
+  "section_audit",
+  "events",
+  "section_hidden",
+  "token",
+  "signature",
+  "countersignature",
+  "code_hash",
+  "code_expires",
+  "code_tries"
+ ],
+ "autoname": "format:CTR-{#####}",
+ "permissions": [
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager",
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Dezino Agency"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Sales Manager"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Dezino Workspace Member"
+  }
+ ],
+ "title_field": "title",
+ "naming_rule": "Expression"
+}

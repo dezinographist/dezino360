@@ -1,0 +1,157 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block style %}
+<style>
+.d360-ct{max-width:1000px;margin:24px auto 60px;padding:0 16px;font-family:Raleway,"Noto Sans Devanagari",sans-serif;color:#222}
+.d360-ct h1{font-size:1.5rem;color:#3d0026}.d360-ct h2{font-size:1.15rem;color:#3d0026;margin-top:24px}
+.d360-ct table{width:100%;border-collapse:collapse;font-size:.92rem}.d360-ct td,.d360-ct th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
+.d360-ct button{background:#7a004b;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;margin:6px 6px 0 0}
+.d360-ct button.light{background:#fff;color:#7a004b;border:1px solid #7a004b}
+.d360-ct input,.d360-ct select{padding:6px;border:1px solid #ccc;border-radius:6px;min-width:260px}
+.d360-ct label{display:block;margin:10px 0 4px;font-weight:600}
+.d360-ct .editor{border:1px solid #ccc;border-radius:6px;padding:12px;min-height:240px;background:#fff;line-height:1.6}
+.d360-ct .ro{background:#faf7f8}
+.d360-ct .pill{display:inline-block;padding:2px 8px;border-radius:10px;background:#ffe7c2;font-size:.8rem}
+.d360-ct .err{color:#a00}.d360-ct .note{color:#555;font-size:.85rem}
+.d360-ct canvas{border:1px dashed #7a004b;border-radius:6px;width:100%;max-width:520px;height:160px;touch-action:none;background:#fff}
+.d360-ct .box{border:1px solid #eee;border-radius:8px;padding:14px;margin-top:12px;background:#fff}
+</style>
+{% endblock %}
+
+{% block page_content %}
+<section class="d360-ct">
+<h1>Contracts</h1>
+{% if not allowed %}<p>This page is for the workspace's team.</p>{% else %}
+<p class="err" id="err" role="alert"></p>
+<div id="new" class="box" hidden>
+	<strong>New contract for <span id="new-ref"></span></strong>
+	<label for="new-tpl">Template</label><select id="new-tpl"></select>
+	<div><button id="new-go">Create draft</button></div>
+</div>
+<div id="one" class="box" hidden></div>
+<h2>All contracts</h2>
+<table><thead><tr><th>Contract</th><th>For</th><th>Signer</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table>
+<h2>Templates</h2>
+<p class="note">Merge fields: {{ "{{signer_name}} {{first_name}} {{last_name}} {{organization}} {{email}} {{phone}} {{city}} {{deal_value}} {{currency}} {{business_name}} {{business_website}} {{today}} {{reference}}" }}, and [[scope]] for an optional AI draft of the scope.</p>
+<table><tbody id="tpls"></tbody></table>
+<div><button class="light" id="tpl-new">New template</button></div>
+<div id="tpl" class="box" hidden></div>
+{% endif %}
+</section>
+{% endblock %}
+
+{% block script %}
+{% if allowed %}
+<script>
+(function () {
+	var CSRF = {{ csrf_token | tojson }};
+	var refDt = {{ ref_dt | tojson }}, refDn = {{ ref_dn | tojson }}, openName = {{ open_name | tojson }};
+	var $ = function (id) { return document.getElementById(id); }, err = $("err"), state = {};
+	function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+	function call(method, data, post) {
+		var url = "/api/method/dezino360.contracts." + method, opt = { headers: { "X-Frappe-CSRF-Token": CSRF } };
+		if (post) { opt.method = "POST"; opt.body = new URLSearchParams(data || {}); } else if (data) { url += "?" + new URLSearchParams(data); }
+		return fetch(url, opt).then(function (r) { return r.json().then(function (d) {
+			if (!r.ok) { var m = "Something went wrong."; try { m = JSON.parse(JSON.parse(d._server_messages)[0]).message; } catch (e) {} throw new Error(m); }
+			return d.message; }); });
+	}
+	function fail(e) { err.textContent = e.message || e; window.scrollTo(0, 0); }
+	function load() {
+		err.textContent = "";
+		return call("overview", refDt && refDn ? { reference_doctype: refDt, reference_name: refDn } : null).then(function (o) {
+			state.ov = o;
+			$("list").innerHTML = o.contracts.map(function (c) {
+				return "<tr><td>" + esc(c.title) + (c.is_draft_wording ? " <span class=pill>DRAFT wording</span>" : "") + "<br><span class=note>" + esc(c.name) + "</span></td><td>" + esc(c.reference_name) +
+					"</td><td>" + esc(c.signer_name) + "<br><span class=note>" + esc(c.signer_email) + "</span></td><td><span class=pill>" + esc(c.status) +
+					(c.countersigned_at ? " + countersigned" : "") + "</span></td><td><button class=light data-open='" + esc(c.name) + "'>Open</button></td></tr>";
+			}).join("") || "<tr><td colspan=5 class=note>No contracts yet. Open a lead or deal and choose Contract.</td></tr>";
+			$("tpls").innerHTML = o.templates.map(function (t) {
+				return "<tr><td>" + esc(t.name) + "</td><td>" + esc(t.language) + (t.is_draft ? " <span class=pill>DRAFT wording</span>" : "") +
+					"</td><td><button class=light data-tpl='" + esc(t.name) + "'>Edit</button></td></tr>";
+			}).join("") || "<tr><td class=note>No templates yet.</td></tr>";
+			if (refDt && refDn) {
+				$("new").hidden = false; $("new-ref").textContent = refDn;
+				$("new-tpl").innerHTML = o.templates.map(function (t) { return "<option>" + esc(t.name) + "</option>"; }).join("");
+			}
+		}).catch(fail);
+	}
+	document.addEventListener("click", function (e) {
+		var o = e.target.getAttribute("data-open"), t = e.target.getAttribute("data-tpl");
+		if (o) show(o); if (t) editTpl(t);
+	});
+	$("new-go").onclick = function () {
+		call("create", { reference_doctype: refDt, reference_name: refDn, template: $("new-tpl").value }, true).then(function (c) { load(); render(c); }).catch(fail);
+	};
+	function show(name) { call("get", { name: name }).then(render).catch(fail); }
+	function render(c) {
+		state.c = c; var draft = c.status === "Draft", box = $("one"); box.hidden = false;
+		var h = "<strong>" + esc(c.title) + "</strong> <span class=pill>" + esc(c.status) + "</span> <span class=note>" + esc(c.name) + " · " + esc(c.language) + "</span>";
+		if (c.is_draft_wording) h += " <span class=pill>DRAFT wording</span>";
+		if (draft) {
+			h += "<label>Title</label><input id=c-title value='" + esc(c.title) + "'>" +
+				"<label>Signer name</label><input id=c-sname value='" + esc(c.signer_name) + "'>" +
+				"<label>Signer email</label><input id=c-semail value='" + esc(c.signer_email) + "'>" +
+				"<label>Email subject</label><input id=c-subj value='" + esc(c.subject) + "'>" +
+				"<label><input type=checkbox id=c-code " + (c.require_code ? "checked" : "") + " style='min-width:0'> Ask the signer for a code sent by email</label>" +
+				"<label>Link expires on</label><input type=date id=c-exp value='" + esc(c.expires_on) + "'>" +
+				"<label>Contract text</label><div class=editor id=c-body contenteditable=true></div>" +
+				"<div><button id=c-save>Save draft</button>" + (state.ov && state.ov.ai_on ? "<button class=light id=c-ai>AI draft of the scope</button>" : "") +
+				"<button id=c-send>Send for signing</button></div><p class=note>Sending fixes the text and emails the signer a private link. Nothing is sent until you press Send.</p>";
+		} else {
+			h += "<div class='editor ro' id=c-body></div><p class=note>Document SHA-256: " + esc(c.document_sha256) + "</p>";
+			if (c.sign_url) h += "<p class=note>Signing link (private): <a href='" + esc(c.sign_url) + "' target=_blank rel=noopener>open</a></p>";
+			if (c.status === "Signed" && !c.countersigned_at) h += "<h2>Countersign</h2><label>Your full name</label><input id=cs-name>" +
+				"<label>Draw your signature</label><canvas id=cs-pad width=1040 height=320></canvas><div><button class=light id=cs-clear>Clear</button><button id=cs-go>Countersign and send the signed copies</button></div>";
+			if (c.decline_reason) h += "<p>Reason for declining: " + esc(c.decline_reason) + "</p>";
+			if (c.final_pdf) h += "<p><a href='" + esc(c.final_pdf) + "' target=_blank>Download the signed PDF</a> <span class=note>(SHA-256 " + esc(c.pdf_sha256) + ")</span></p>";
+		}
+		h += "<h2>Audit trail</h2><table>" + (c.events || []).map(function (e) { return "<tr><td>" + esc(e.event) + "</td><td>" + esc(e.at) + "</td><td>" + esc(e.email) + "</td><td>" + esc(e.ip) + "</td><td>" + esc(e.detail) + "</td></tr>"; }).join("") + "</table>";
+		box.innerHTML = h; $("c-body").innerHTML = c.body || ""; box.scrollIntoView();
+		if (draft) {
+			var vals = function () { return { name: c.name, title: $("c-title").value, signer_name: $("c-sname").value, signer_email: $("c-semail").value,
+				subject: $("c-subj").value, require_code: $("c-code").checked ? 1 : 0, expires_on: $("c-exp").value, body: $("c-body").innerHTML }; };
+			$("c-save").onclick = function () { call("update_draft", vals(), true).then(function (x) { render(x); load(); }).catch(fail); };
+			if ($("c-ai")) $("c-ai").onclick = function () { call("update_draft", vals(), true).then(function () { return call("ai_scope", { name: c.name }, true); }).then(render).catch(fail); };
+			$("c-send").onclick = function () {
+				if (!confirm("Send this contract to " + $("c-semail").value + " for signing?")) return;
+				call("update_draft", vals(), true).then(function () { return call("send", { name: c.name }, true); }).then(function (x) { render(x); load(); }).catch(fail);
+			};
+		}
+		var pad = $("cs-pad");
+		if (pad) {
+			var ctx = pad.getContext("2d"), down = false, inked = false; ctx.lineWidth = 5; ctx.lineCap = "round";
+			var pos = function (e) { var r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
+			pad.onpointerdown = function (e) { down = true; pad.setPointerCapture(e.pointerId); var p = pos(e); ctx.beginPath(); ctx.moveTo(p[0], p[1]); };
+			pad.onpointermove = function (e) { if (!down) return; var p = pos(e); ctx.lineTo(p[0], p[1]); ctx.stroke(); inked = true; };
+			pad.onpointerup = pad.onpointercancel = function () { down = false; };
+			$("cs-clear").onclick = function () { ctx.clearRect(0, 0, pad.width, pad.height); inked = false; };
+			$("cs-go").onclick = function () {
+				if (!inked) return fail("Please draw your signature.");
+				call("countersign", { name: c.name, typed_name: $("cs-name").value, signature: pad.toDataURL("image/png") }, true).then(function (x) { render(x); load(); }).catch(fail);
+			};
+		}
+	}
+	function editTpl(name) {
+		var go = function (t) {
+			var b = $("tpl"); b.hidden = false;
+			b.innerHTML = "<label>Template name</label><input id=t-name value='" + esc(t.template_name || "") + "' " + (t.name ? "disabled" : "") + ">" +
+				"<label>Language</label><select id=t-lang><option" + (t.language === "Hindi" ? "" : " selected") + ">English</option><option" + (t.language === "Hindi" ? " selected" : "") + ">Hindi</option></select>" +
+				"<label><input type=checkbox id=t-draft style='min-width:0' " + (t.is_draft ? "checked" : "") + "> Draft wording (shown as DRAFT until reviewed)</label>" +
+				"<label>Email subject</label><input id=t-subj value='" + esc(t.subject || "") + "'>" +
+				"<label>Text</label><div class=editor id=t-body contenteditable=true></div><div><button id=t-save>Save template</button></div>";
+			$("t-body").innerHTML = t.body || ""; b.scrollIntoView();
+			$("t-save").onclick = function () {
+				call("save_template", { name: t.name || "", template_name: $("t-name").value, language: $("t-lang").value, is_draft: $("t-draft").checked ? 1 : 0,
+					subject: $("t-subj").value, body: $("t-body").innerHTML }, true).then(function (x) { load(); go(x); }).catch(fail);
+			};
+		};
+		if (name) call("get_template", { name: name }).then(go).catch(fail); else go({});
+	}
+	$("tpl-new").onclick = function () { editTpl(null); };
+	load().then(function () { if (openName) show(openName); });
+})();
+</script>
+{% endif %}
+{% endblock %}

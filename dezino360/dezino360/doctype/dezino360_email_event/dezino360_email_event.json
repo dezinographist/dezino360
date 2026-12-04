@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-11-13 12:00:00.000000",
+ "description": "Amazon SES events for this workspace's emails (delivery, bounce, complaint), received through SNS with the AWS signature checked. One row per recipient. They drive the 30-day bounce and complaint rates and the auto-pause.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "occurred_at",
+  "event_type",
+  "bounce_type",
+  "recipient",
+  "lead",
+  "column_break_1",
+  "received_at",
+  "ses_message_id",
+  "sns_message_id",
+  "detail"
+ ],
+ "fields": [
+  {"fieldname": "occurred_at", "fieldtype": "Datetime", "in_list_view": 1, "label": "When (SES)", "read_only": 1},
+  {"fieldname": "event_type", "fieldtype": "Select", "in_list_view": 1, "in_standard_filter": 1, "label": "Event", "options": "Delivery\nBounce\nComplaint\nReject\nOther", "read_only": 1},
+  {"description": "Permanent (hard), Transient (soft) or Undetermined. Only hard bounces count towards the bounce rate.", "fieldname": "bounce_type", "fieldtype": "Data", "in_list_view": 1, "label": "Bounce type", "read_only": 1},
+  {"fieldname": "recipient", "fieldtype": "Data", "label": "Recipient", "read_only": 1},
+  {"fieldname": "lead", "fieldtype": "Link", "label": "Lead", "options": "CRM Lead", "read_only": 1},
+  {"fieldname": "column_break_1", "fieldtype": "Column Break"},
+  {"fieldname": "received_at", "fieldtype": "Datetime", "label": "Received", "read_only": 1},
+  {"fieldname": "ses_message_id", "fieldtype": "Data", "label": "SES message ID", "read_only": 1},
+  {"description": "SNS's ID for the notification; the same one is never recorded twice.", "fieldname": "sns_message_id", "fieldtype": "Data", "label": "SNS message ID", "read_only": 1, "search_index": 1},
+  {"fieldname": "detail", "fieldtype": "Small Text", "label": "Detail", "read_only": 1}
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-11-13 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Dezino360",
+ "name": "Dezino360 Email Event",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {"delete": 1, "read": 1, "report": 1, "role": "System Manager", "export": 1}
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

@@ -13,6 +13,9 @@ dependencies = [
     # Stripe's official library (phase 8): webhook signatures and API calls. 16.1.0: its changelog replaces a CA bundle
     # that included a root whose intermediates were compromised, and rejects blank signing secrets.
     "stripe==16.1.0",
+    # Anthropic's official library (owner, 3 Dec 2026: basic AI in the CRM, model claude-haiku-5-5). The same version as the
+    # AI receptionist's image.
+    "anthropic==1.17.0",
 ]
 
 [build-system]

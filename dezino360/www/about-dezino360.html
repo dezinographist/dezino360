@@ -1,0 +1,27 @@
+{% extends "templates/web.html" %}
+
+{%- block title -%}About | Dezino360{%- endblock -%}
+
+{% block page_content %}
+<div class="d360-about" style="max-width:640px;margin:40px auto;padding:0 16px;font-family:Raleway,sans-serif;line-height:1.6;color:#222">
+	<img src="/assets/dezino360/images/logo.svg" alt="Dezino360" style="height:40px;margin-bottom:16px">
+	<h1 style="font-size:1.6rem;color:#3d0026;margin:0 0 8px">About Dezino360</h1>
+	<p>Dezino360 keeps your leads, calls and bookings in one place: your website inquiries, the AI receptionist, the
+		booking page and the follow-up emails. Dezino360 is a brand of AAS Groupe Pty Ltd, Adelaide, Australia.</p>
+	<p style="color:#555">Version {{ d360_version }}</p>
+
+	<h2 style="font-size:1.15rem;color:#3d0026;margin:28px 0 8px">Source code</h2>
+	<p>Dezino360 is built on open-source software. The source code of the version running here is public:
+		<a href="{{ d360_source }}" target="_blank" rel="noopener" style="color:#7a004b">Dezino360 source code</a>.</p>
+
+	<h2 style="font-size:1.15rem;color:#3d0026;margin:28px 0 8px">Open-source licences</h2>
+	<p style="font-size:.92rem;color:#444">{# Appropriate Legal Notices (GNU AGPL v3, section 5(d)): the copyright notices
+		of the open-source parts, that there is no warranty, and where to read the licences. Kept on purpose. #}
+		This software includes Frappe CRM, copyright © Frappe Technologies Pvt. Ltd. and contributors, licensed under the
+		<a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" style="color:#7a004b">GNU Affero
+		General Public License v3</a>, and the Frappe Framework, copyright © Frappe Technologies Pvt. Ltd. and contributors,
+		licensed under the <a href="https://opensource.org/license/mit" target="_blank" rel="noopener" style="color:#7a004b">MIT
+		licence</a>. Dezino360's own additions are licensed under the GNU Affero General Public License v3 or later. You may
+		copy, change and share this software under those licences. It comes with no warranty, to the extent the law allows.</p>
+</div>
+{% endblock %}

@@ -1,6 +1,7 @@
-"""Lead emails: the new-lead alert to the owner, and follow-ups to the lead on day 4, 8 and 12.
+"""Lead emails: the new-lead alert to the owner, the instant reply to the lead (day 0) and follow-ups
+to the lead on day 4, 8 and 12.
 
-Both are switched OFF by default (Dezino360 Settings) and stay off until the owner approves
+All three are switched OFF by default (Dezino360 Settings) and stay off until the owner approves
 them in writing: the alert is a send, and the follow-ups go to real people. Until a sending
 service is chosen (phase 6), every email the Hub sends goes to the test mail catcher, which
 never delivers; guard_email_account stops anyone adding a real outgoing mail account.
@@ -8,9 +9,11 @@ never delivers; guard_email_account stops anyone adding a real outgoing mail acc
 
 from email.utils import formataddr
 
+import hmac
+
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, get_url, now_datetime, time_diff_in_seconds
+from frappe.utils import add_to_date, cint, get_datetime, get_url, now_datetime, time_diff_in_seconds
 
 SETTINGS = "Dezino360 Settings"
 FOLLOW_UP_DAYS = (4, 8, 12)
@@ -31,16 +34,28 @@ LEAD_FIELDS = [
 	"market",
 	"consent_to_contact",
 	"first_touch_page",
+	"city_state",
 	"utm_source",
 	"utm_medium",
 	"utm_campaign",
 	"creation",
 	"d360_follow_ups_sent",
+	"d360_language",
 ]
+# The instant reply isn't sent to leads added by hand, or to leads that arrive already booked
+# (a booked caller has their confirmation; the Worker's rule too).
+INSTANT_REPLY_STATUSES = ("New",)
+INSTANT_REPLY_SKIP_SOURCES = ("Manual",)
 
 
 def settings():
 	return frappe.get_cached_doc(SETTINGS)
+
+
+def reply_to(s):
+	"""Replies from a lead go to the workspace's "Send alerts to" address (owner, 1 Dec 2026): the sending address
+	(e.g. hello@mail.dezino360.com) has no mailbox, and every lead email says "just reply"."""
+	return (s.alert_to or "").strip() or None
 
 
 def lead_url(name):
@@ -54,6 +69,10 @@ def new_lead_alert(doc, method=None):
 	"""CRM Lead after_insert."""
 	s = settings()
 	if not cint(s.new_lead_alert) or not s.alert_to:
+		return
+	if doc.flags.get("d360_junk_call"):  # a robocall's lead: listed in the daily junk-call email instead (voice.py)
+		return
+	if doc.flags.get("d360_voicemail"):  # a voicemail's lead: the Worker emails the owner itself (voicemail.py)
 		return
 	lead = frappe._dict({f: doc.get(f) for f in LEAD_FIELDS})
 	frappe.sendmail(
@@ -74,7 +93,63 @@ def follow_ups_ready(s=None):
 	from dezino360.dezino360.doctype.dezino360_settings.dezino360_settings import FOLLOW_UP_FIELDS, is_filled
 
 	s = s or settings()
-	return cint(s.follow_ups) and all(is_filled(s.get(f)) for f in FOLLOW_UP_FIELDS)
+	return bool(
+		cint(s.follow_ups)
+		and not cint(s.email_paused)  # the SES auto-pause (booking emails keep going)
+		and s.lead_emails_from
+		and all(is_filled(s.get(f)) for f in FOLLOW_UP_FIELDS)
+	)
+
+
+def emails_start(s=None):
+	"""The switch time: only leads created from then on get the instant reply and follow-ups."""
+	s = s or settings()
+	return get_datetime(s.lead_emails_from) if s.lead_emails_from else None
+
+
+# ---- instant reply (to the lead, day 0) -------------------------------------------
+
+
+def instant_reply_ready(s=None):
+	from dezino360.dezino360.doctype.dezino360_settings.dezino360_settings import INSTANT_REPLY_FIELDS, is_filled
+
+	s = s or settings()
+	return bool(
+		cint(s.instant_reply)
+		and not cint(s.email_paused)  # the SES auto-pause (booking emails keep going)
+		and s.lead_emails_from
+		and all(is_filled(s.get(f)) and "DRAFT" not in (s.get(f) or "") for f in INSTANT_REPLY_FIELDS)
+	)
+
+
+def instant_reply(doc, method=None):
+	"""CRM Lead after_insert: one reply to the lead's own inquiry, with or without consent (owner,
+	7 Nov 2026), only for leads created from the switch time on."""
+	s = settings()
+	if not instant_reply_ready(s) or not doc.get("email") or cint(doc.get("d360_instant_reply_sent")):
+		return
+	if doc.get("d360_email_status"):  # bounced or complained before (a repeat address)
+		return
+	if doc.get("status") not in INSTANT_REPLY_STATUSES or doc.get("source") in INSTANT_REPLY_SKIP_SOURCES:
+		return
+	if get_datetime(doc.creation) < emails_start(s):
+		return
+	lead = frappe._dict({f: doc.get(f) for f in LEAD_FIELDS})
+	# In the lead's own language when the workspace has it and has written its texts in it (languages.py); else English.
+	from dezino360 import languages
+
+	code = languages.email_language(s, lead.d360_language)
+	texts = languages.instant_reply_texts(s, code)
+	if texts:
+		subject, body, button, after = texts
+		w = languages.words(code)
+		send_lead_email(lead, subject, body, button, s, template="templates/emails/d360_instant_reply_i18n.html",
+			after_button=after, extra={"lang": code, "hello": languages.esc_hello(code, lead.first_name),
+			"regards": languages.esc(w["regards"]), "footer": w["footer_inquiry"].format(languages.esc(s.website))})
+	else:
+		send_lead_email(lead, s.ir_subject, s.ir_body, s.ir_button, s, template="templates/emails/d360_instant_reply.html",
+			after_button=s.ir_after_button or "")
+	frappe.db.set_value("CRM Lead", doc.name, "d360_instant_reply_sent", 1, update_modified=False)
 
 
 def send_follow_ups(now=None):
@@ -92,7 +167,8 @@ def send_follow_ups(now=None):
 	if not follow_ups_ready():
 		return []
 	now = frappe.utils.get_datetime(now) if now else now_datetime()
-	oldest = add_to_date(now, days=-(FOLLOW_UP_DAYS[-1] + SEND_WINDOW_DAYS))
+	# Only leads created from the switch time on (owner, 7 Nov 2026), and never a burst of old ones.
+	oldest = max(add_to_date(now, days=-(FOLLOW_UP_DAYS[-1] + SEND_WINDOW_DAYS)), emails_start())
 	leads = frappe.get_all(
 		"CRM Lead",
 		filters={
@@ -101,6 +177,7 @@ def send_follow_ups(now=None):
 			"consent_to_contact": 1,
 			"email": ["is", "set"],
 			"d360_follow_ups_sent": ["<", len(FOLLOW_UP_DAYS)],
+			"d360_email_status": ["is", "not set"],  # never after a hard bounce or a complaint
 			"creation": [">=", oldest],
 		},
 		fields=LEAD_FIELDS,
@@ -136,20 +213,27 @@ def unsubscribe_url(lead_name):
 
 def send_follow_up(lead, step):
 	s = settings()
-	subject = s.get(f"fu{step}_subject")
+	send_lead_email(lead, s.get(f"fu{step}_subject"), s.get(f"fu{step}_body"), s.get(f"fu{step}_button"), s)
+	frappe.db.set_value("CRM Lead", lead.name, "d360_follow_ups_sent", step, update_modified=False)
+
+
+def send_lead_email(lead, subject, body, button, s, template="templates/emails/d360_follow_up.html", after_button="", extra=None):
+	"""One email to the lead: a follow-up (with the unsubscribe link) or the instant reply (its own layout)."""
 	sender = formataddr((s.business_name, frappe.conf.get("auto_email_id") or s.alert_to))
 	content = frappe.render_template(
-		"templates/emails/d360_follow_up.html",
+		template,
 		{
+			"after_button": after_button,
 			"lead": lead,
-			"body": s.get(f"fu{step}_body"),
-			"button": s.get(f"fu{step}_button"),
+			"body": body,
+			"button": button,
 			"business_name": s.business_name,
 			"website": s.website,
 			"signature": s.sender_name,
 			"booking_url": s.booking_url,
 			"postal_address": " ".join((s.postal_address or "").split()),
 			"unsubscribe_url": unsubscribe_url(lead.name),
+			**(extra or {}),
 		},
 	)
 	# Recorded on the lead first (its activity shows the email), then sent through the queue.
@@ -172,22 +256,56 @@ def send_follow_up(lead, step):
 	frappe.sendmail(
 		recipients=[lead.email],
 		sender=sender,
+		reply_to=reply_to(s),
 		subject=subject,
 		message=content,
 		reference_doctype="CRM Lead",
 		reference_name=lead.name,
 		communication=comm.name,
 		add_unsubscribe_link=0,
+		# Follow-ups only (the instant reply has no unsubscribe link): turned into List-Unsubscribe headers below.
+		email_headers={"D360-Unsubscribe": unsubscribe_url(lead.name)} if template.endswith("d360_follow_up.html") else None,
 	)
-	frappe.db.set_value("CRM Lead", lead.name, "d360_follow_ups_sent", step, update_modified=False)
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+def add_unsubscribe_headers(email_body):
+	"""Frappe hook make_email_body_message (runs after custom headers are added): the follow-up's own signed
+	unsubscribe link becomes List-Unsubscribe (with a mailto) and List-Unsubscribe-Post (one click, RFC 8058),
+	which Gmail and Yahoo expect from bulk senders. The temporary X-D360-Unsubscribe header is removed."""
+	msg = email_body.msg_root
+	url = msg.get("X-D360-Unsubscribe")
+	if not url:
+		return
+	del msg["X-D360-Unsubscribe"]
+	from dezino360.ses import agency_alert_to
+
+	email_body.set_header("List-Unsubscribe", f"<{url}>, <mailto:{agency_alert_to()}?subject=unsubscribe>")
+	email_body.set_header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
+
+
+def _signed_link_ok():
+	"""GET: Frappe's own check of the signed link. POST: the one-click unsubscribe of RFC 8058 (List-Unsubscribe-Post),
+	which Frappe's check refuses because it allows only GET with no body: here the same signature is checked, and the
+	body must be exactly List-Unsubscribe=One-Click."""
+	from frappe.utils.verified_command import _sign_message, verify_request
+
+	if frappe.request.method != "POST":
+		return verify_request()
+	query = frappe.safe_decode(frappe.request.query_string or b"")
+	ok = False
+	if "&_signature=" in query:
+		params, given = query.split("&_signature=", 1)
+		ok = hmac.compare_digest(given, _sign_message(params)) and frappe.form_dict.get("List-Unsubscribe") == "One-Click"
+	if not ok:
+		frappe.respond_as_web_page(_("Invalid Link"), _("This link is invalid or expired."))
+	return ok
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 def unsubscribe(lead=None, **kwargs):
-	"""The link in every follow-up: one click turns consent off, which stops the follow-ups."""
-	from frappe.utils.verified_command import verify_request
-
-	if not verify_request():  # shows "Invalid Link" for a missing or changed signature
+	"""The link in every follow-up: one click turns consent off, which stops the follow-ups. Mail apps' one-click
+	unsubscribe (List-Unsubscribe-Post) POSTs to the same signed address."""
+	if not _signed_link_ok():  # shows "Invalid Link" for a missing or changed signature
 		return
 	name = settings().business_name or _("us")
 	if lead and frappe.db.exists("CRM Lead", lead):

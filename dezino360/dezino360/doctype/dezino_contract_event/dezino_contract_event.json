@@ -1,0 +1,65 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Dezino360",
+ "name": "Dezino Contract Event",
+ "description": "One line of a contract's audit trail.",
+ "links": [],
+ "states": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 0,
+ "fields": [
+  {
+   "fieldname": "event",
+   "fieldtype": "Select",
+   "label": "Event",
+   "options": "Created\nSent\nViewed\nCode sent\nCode checked\nSigned\nDeclined\nCountersigned\nCopies sent\nExpired",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "at",
+   "fieldtype": "Datetime",
+   "label": "At",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ip",
+   "fieldtype": "Data",
+   "label": "IP address",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "user_agent",
+   "fieldtype": "Small Text",
+   "label": "Browser"
+  },
+  {
+   "fieldname": "detail",
+   "fieldtype": "Data",
+   "label": "Detail"
+  }
+ ],
+ "field_order": [
+  "event",
+  "at",
+  "email",
+  "ip",
+  "user_agent",
+  "detail"
+ ],
+ "istable": 1,
+ "editable_grid": 0,
+ "permissions": []
+}

@@ -26,6 +26,8 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, now_datetime
 
+from dezino360 import languages
+
 SETTINGS = "Dezino360 Settings"
 BOOKING = "Dezino360 Booking"
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -133,15 +135,18 @@ def slots():
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=10, seconds=60 * 60)
-def book(start, full_name, email, phone=None, notes=None, time_zone=None, turnstile=None):
+def book(start, full_name, email, phone=None, notes=None, time_zone=None, turnstile=None, lang=None):
 	_require_on()
 	if not turnstile_ok(turnstile):
 		frappe.throw(_("Please complete the quick check and try again."))
-	return book_call(start, full_name, email, phone, notes, time_zone, source="Booking", where=_("on the booking page"))
+	return book_call(start, full_name, email, phone, notes, time_zone, source="Booking", where=_("on the booking page"),
+		language=lang)
 
 
-def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, source="Booking", where=""):
-	"""The booking itself, for the page above and the AI receptionist (voice.py): same rules, same lock."""
+def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, source="Booking", where="", language=None):
+	"""The booking itself, for the page above and the AI receptionist (voice.py): same rules, same lock. `language`: the
+	visitor's or caller's language ("es", "Spanish", ...); their confirmation and reminders go in it when the workspace
+	has it (languages.py), otherwise in English."""
 	email = (email or "").strip().lower()
 	full_name = " ".join((full_name or "").split())[:140]
 	if not full_name or not frappe.utils.validate_email_address(email):
@@ -163,7 +168,7 @@ def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, s
 	end_utc = start_utc + timedelta(minutes=r.length)
 
 	frappe.set_user("Administrator")  # the visitor is a guest; the booking is saved by the system
-	lead = upsert_lead(full_name, email, phone, source)
+	lead = upsert_lead(full_name, email, phone, source, language)
 	event = calendar().create_event(start_utc, end_utc, full_name, email, phone, notes)
 	frappe.cache.delete_value(GOOGLE_BUSY_CACHE)  # the next offer reads Google again
 	doc = frappe.get_doc(
@@ -177,6 +182,7 @@ def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, s
 			"email": email,
 			"phone": (phone or "").strip()[:40],
 			"visitor_time_zone": visitor_tz,
+			"language": languages.name_of(language) or "",
 			"calendar_provider": settings().calendar_provider,
 			"calendar_event_id": event.get("id"),
 			"meeting_link": event.get("meet"),
@@ -209,11 +215,14 @@ def turnstile_ok(token):
 		return False
 
 
-def upsert_lead(full_name, email, phone, source="Booking"):
-	"""The lead with this email gets status Meeting Booked (follow-ups stop); or a new lead."""
+def upsert_lead(full_name, email, phone, source="Booking", language=None):
+	"""The lead with this email gets status Meeting Booked (follow-ups stop); or a new lead. A lead that already has a
+	language keeps it."""
 	name = frappe.db.get_value("CRM Lead", {"email": email})
 	if name:
 		frappe.db.set_value("CRM Lead", name, "status", "Meeting Booked")
+		if languages.name_of(language) and not frappe.db.get_value("CRM Lead", name, "d360_language"):
+			frappe.db.set_value("CRM Lead", name, "d360_language", languages.name_of(language))
 		return name
 	from dezino360.crm_setup import owner_email
 
@@ -229,6 +238,7 @@ def upsert_lead(full_name, email, phone, source="Booking"):
 				"mobile_no": (phone or "").strip()[:40],
 				"source": source,
 				"status": "Meeting Booked",
+				"d360_language": languages.name_of(language) or "",
 				# Every lead goes to the owner. The assignment rule only fires for status New,
 				# so a lead that starts as Meeting Booked gets its owner here.
 				"lead_owner": owner if frappe.db.exists("User", owner) else None,
@@ -244,20 +254,29 @@ def send_confirmation(booking, visitor_tz):
 
 	s = settings()
 	local = booking.start_utc.replace(tzinfo=UTC).astimezone(ZoneInfo(visitor_tz))
+	code = languages.email_language(s, booking.get("language"))
+	args = {
+		"first_name": booking.full_name.split(" ")[0],
+		"title": s.booking_title,
+		"when": local.strftime("%A %-d %B %Y, %-I:%M %p"),
+		"time_zone": visitor_tz,
+		"meeting_link": booking.meeting_link,
+		"business_name": s.business_name,
+		"postal_address": " ".join((s.postal_address or "").split()),
+	}
+	if code == "en":
+		subject, template = _("Booked: {0}, {1}").format(s.booking_title, local.strftime("%a %-d %b, %-I:%M %p")), "d360_booking_confirmation"
+	else:  # Spanish or Hindi (languages.py)
+		subject = languages.words(code)["subject_booked"].format(languages.booking_title(s, code), languages.when(local, code, short=True))
+		template = "d360_booking_confirmation_i18n"
+		args.update(languages.booking_email_args(code, s, booking, local))
 	frappe.sendmail(
 		recipients=[booking.email],
 		sender=formataddr((s.business_name or "", frappe.conf.get("auto_email_id") or s.alert_to)),
-		subject=_("Booked: {0}, {1}").format(s.booking_title, local.strftime("%a %-d %b, %-I:%M %p")),
-		template="d360_booking_confirmation",
-		args={
-			"first_name": booking.full_name.split(" ")[0],
-			"title": s.booking_title,
-			"when": local.strftime("%A %-d %B %Y, %-I:%M %p"),
-			"time_zone": visitor_tz,
-			"meeting_link": booking.meeting_link,
-			"business_name": s.business_name,
-			"postal_address": " ".join((s.postal_address or "").split()),
-		},
+		reply_to=(s.alert_to or "").strip() or None,
+		subject=subject,
+		template=template,
+		args=args,
 		reference_doctype=BOOKING,
 		reference_name=booking.name,
 		add_unsubscribe_link=0,
@@ -276,7 +295,8 @@ def ics(booking):
 	def stamp(d):
 		return get_datetime(d).strftime("%Y%m%dT%H%M%SZ")
 
-	where = booking.meeting_link or "Video call (the link follows by email)"
+	# Only a real link is named (owner, 1 Dec 2026): a calendar that makes no video link gets no promise of one.
+	where = booking.meeting_link or ""
 	lines = [
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
@@ -288,14 +308,19 @@ def ics(booking):
 		f"DTSTAMP:{stamp(now_datetime())}",
 		f"DTSTART:{stamp(booking.start_utc)}",
 		f"DTEND:{stamp(booking.end_utc)}",
-		"SUMMARY:" + _ics_text(f"{s.booking_title} with {s.business_name}"),
-		"LOCATION:" + _ics_text(where),
-		"DESCRIPTION:" + _ics_text(where),
+		"SUMMARY:" + _ics_text(_ics_summary(s, booking)),
 	]
 	if booking.meeting_link:
-		lines.append(f"URL:{booking.meeting_link}")
+		lines += ["LOCATION:" + _ics_text(where), "DESCRIPTION:" + _ics_text(where), f"URL:{booking.meeting_link}"]
 	lines += ["END:VEVENT", "END:VCALENDAR"]
 	return "\r\n".join(lines) + "\r\n"
+
+
+def _ics_summary(s, booking):
+	code = languages.email_language(s, booking.get("language"))
+	if code == "en":
+		return f"{s.booking_title} with {s.business_name}"
+	return languages.words(code)["ics_summary"].format(languages.booking_title(s, code), s.business_name)
 
 
 # ---- reminders (every 5 minutes) ------------------------------------------------------------
@@ -334,22 +359,33 @@ def send_reminder(booking, field, now):
 	tz = ZoneInfo(booking.visitor_time_zone or "UTC")
 	local = get_datetime(booking.start_utc).replace(tzinfo=UTC).astimezone(tz)
 	today = now.replace(tzinfo=UTC).astimezone(tz).date()
-	soon = _("in 1 hour") if field == "reminder_1h" else (_("today") if local.date() == today else _("tomorrow"))
+	soon_key = "in_1h" if field == "reminder_1h" else ("today" if local.date() == today else "tomorrow")
+	soon = {"in_1h": _("in 1 hour"), "today": _("today"), "tomorrow": _("tomorrow")}[soon_key]
+	args = {
+		"first_name": booking.full_name.split(" ")[0],
+		"title": s.booking_title,
+		"soon": soon,
+		"when": local.strftime("%A %-d %B %Y, %-I:%M %p"),
+		"time_zone": booking.visitor_time_zone or "UTC",
+		"meeting_link": booking.meeting_link,
+		"business_name": s.business_name,
+		"postal_address": " ".join((s.postal_address or "").split()),
+	}
+	code = languages.email_language(s, booking.get("language"))
+	if code == "en":
+		subject, template = _("Reminder: {0}, {1}").format(s.booking_title, local.strftime("%a %-d %b, %-I:%M %p")), "d360_booking_reminder"
+	else:  # Spanish or Hindi (languages.py)
+		w = languages.words(code)
+		subject = w["subject_reminder"].format(languages.booking_title(s, code), languages.when(local, code, short=True))
+		template = "d360_booking_reminder_i18n"
+		args.update(languages.booking_email_args(code, s, booking, local, soon=w[soon_key]))
 	frappe.sendmail(
 		recipients=[booking.email],
 		sender=formataddr((s.business_name or "", frappe.conf.get("auto_email_id") or s.alert_to)),
-		subject=_("Reminder: {0}, {1}").format(s.booking_title, local.strftime("%a %-d %b, %-I:%M %p")),
-		template="d360_booking_reminder",
-		args={
-			"first_name": booking.full_name.split(" ")[0],
-			"title": s.booking_title,
-			"soon": soon,
-			"when": local.strftime("%A %-d %B %Y, %-I:%M %p"),
-			"time_zone": booking.visitor_time_zone or "UTC",
-			"meeting_link": booking.meeting_link,
-			"business_name": s.business_name,
-			"postal_address": " ".join((s.postal_address or "").split()),
-		},
+		reply_to=(s.alert_to or "").strip() or None,
+		subject=subject,
+		template=template,
+		args=args,
 		reference_doctype=BOOKING,
 		reference_name=booking.name,
 		add_unsubscribe_link=0,
@@ -361,7 +397,14 @@ def send_reminder(booking, field, now):
 
 
 def calendar():
-	return GoogleCalendar() if settings().calendar_provider == "Google Calendar" else TestCalendar()
+	if settings().calendar_provider != "Google Calendar":
+		return TestCalendar()
+	if cint(frappe.conf.get("dezino360_demo")):
+		# A demo books only into a separate (secondary) calendar, never anyone's main one (owner, 1 Dec 2026).
+		cal = (settings().google_calendar_id or "").strip().lower()
+		if not cal.endswith("@group.calendar.google.com"):
+			frappe.throw("A demo workspace books only into a separate demo calendar, never a main one.")
+	return GoogleCalendar()
 
 
 class TestCalendar:

@@ -58,6 +58,17 @@ FIELDS = [
 	{"fieldname": "utm_source", "label": "UTM Source", "fieldtype": "Data"},
 	{"fieldname": "utm_medium", "label": "UTM Medium", "fieldtype": "Data"},
 	{"fieldname": "utm_campaign", "label": "UTM Campaign", "fieldtype": "Data"},
+	# The website form's "City and state", as typed (owner, 23 Nov 2026).
+	{"fieldname": "city_state", "label": "City and State", "fieldtype": "Data", "length": 80},
+	# The lead's own language (owner, 2 Dec 2026; docs/LANGUAGES-PLAN.md): from the call, the website form or the booking
+	# page. Their emails go in it when the workspace has it (dezino360/languages.py). Blank = English.
+	{
+		"fieldname": "d360_language",
+		"label": "Language",
+		"fieldtype": "Select",
+		"options": "\nEnglish\nSpanish\nHindi",
+		"description": "The lead's own language. Their instant reply, booking confirmation and reminders go in it when this workspace has it; otherwise in English.",
+	},
 ]
 LEAD_ONLY_FIELDS = [
 	{
@@ -69,7 +80,41 @@ LEAD_ONLY_FIELDS = [
 		"no_copy": 1,
 		"description": "How many of the day 4 / 8 / 12 follow-up emails this lead has had.",
 	},
+	{
+		"fieldname": "d360_instant_reply_sent",
+		"label": "Instant Reply Sent",
+		"fieldtype": "Check",
+		"default": "0",
+		"read_only": 1,
+		"no_copy": 1,
+		"description": "Ticked when the instant reply (day 0) went to this lead.",
+	},
+	{
+		"fieldname": "d360_email_status",
+		"label": "Email Status",
+		"fieldtype": "Select",
+		"options": "\nBounced\nComplained",
+		"read_only": 1,
+		"no_copy": 1,
+		"description": "Set from Amazon SES: a hard bounce or a spam complaint. No instant reply or follow-up goes to this lead.",
+	},
+	# AI (owner, 3 Dec 2026): set on new leads as an AI draft; anyone can change it.
+	{"fieldname": "d360_priority", "label": "Priority (AI draft)", "fieldtype": "Select", "options": "\nHot\nWarm\nCold",
+		"description": "Set by the AI on new leads (a draft you can change)."},
+	{"fieldname": "d360_priority_reason", "label": "Priority reason (AI draft)", "fieldtype": "Data", "length": 160},
 ]
+
+# The agency site's instant reply (only fills empty settings). The Hub refuses to switch the instant reply on while
+# any of its text says DRAFT.
+DEFAULT_INSTANT_REPLY = {
+	# Approved by the owner, 13 Nov 2026 (was DRAFT; Zoho's "01 Autoresponse - Enquiry received" rewritten).
+	"subject": "Thanks for your inquiry - pick a time for a 15-minute call",
+	"body": "<p>Thanks for getting in touch. We have your inquiry and a real person will read it within one business day.</p>"
+	"<p>The quickest way to move forward is a free 15-minute call. We will talk about what you need and whether we are a "
+	"good fit.</p><p>Pick a time that suits you:</p>",
+	"button": "Book your 15-minute call",
+	"after_button": "<p>No time that works? Reply to this email and we will find one.</p>",
+}
 
 # The live Worker's day 4 / 8 / 12 emails (dezino360 src/emails.js), one call to action each.
 # DRAFT for the reviewer. The default for the agency site only: every client workspace writes its
@@ -180,8 +225,10 @@ def add_custom_fields():
 
 def add_to_layouts():
 	"""Show the Dezino360 fields in the CRM: on the lead and deal side panels and pages."""
-	fields = [f["fieldname"] for f in FIELDS]
+	shared = [f["fieldname"] for f in FIELDS]
 	for dt in ("CRM Lead", "CRM Deal"):
+		# the lead also shows its AI priority (owner, 3 Dec 2026)
+		fields = ["d360_priority", "d360_priority_reason", *shared] if dt == "CRM Lead" else shared
 		for kind in ("Side Panel", "Data Fields"):
 			name = frappe.db.get_value("CRM Fields Layout", {"dt": dt, "type": kind})
 			if not name:
@@ -189,8 +236,16 @@ def add_to_layouts():
 			layout = json.loads(frappe.db.get_value("CRM Fields Layout", name, "layout") or "[]")
 			# Some layouts are tabs holding sections, others a plain list of sections.
 			sections = layout[0]["sections"] if layout and "sections" in layout[0] else layout
-			if any(s.get("name") == LAYOUT_SECTION for s in sections):
-				continue  # already there (maybe rearranged by hand; leave it)
+			ours = next((s for s in sections if s.get("name") == LAYOUT_SECTION), None)
+			if ours:
+				# Already there (maybe rearranged by hand; leave that). Only a field added since,
+				# such as City and State, is put at the end of the section's last column.
+				shown = json.dumps(layout)
+				missing = [f for f in fields if f'"{f}"' not in shown]
+				if missing and ours.get("columns"):
+					ours["columns"][-1].setdefault("fields", []).extend(missing)
+					frappe.db.set_value("CRM Fields Layout", name, "layout", json.dumps(layout))
+				continue
 			if kind == "Side Panel":
 				columns = [{"name": "d360_column_1", "fields": fields}]
 			else:

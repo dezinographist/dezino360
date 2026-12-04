@@ -1,0 +1,13 @@
+{#- Approved by the reviewer on 2 Dec 2026 on condition that times show in Adelaide time (done the same day). Daily list of junk calls (robocalls, recordings, silence) to
+    "Send alerts to"; only sent when there is at least one. The same rule as the website's phone line (17 Nov 2026). -#}
+<p>{{ rows|length }} call{{ "" if rows|length == 1 else "s" }} on the AI receptionist line in {{ site }} looked like robocalls,
+recordings or silence, so no separate email was sent for {{ "it" if rows|length == 1 else "them" }}.
+New callers among them are saved as leads with status "Junk Lead". Receptionist time used: {{ seconds }} seconds.</p>
+<table cellpadding="4" style="border-collapse: collapse;">
+	<tr><td><strong>When ({{ zone }})</strong></td><td><strong>Number</strong></td><td><strong>Length</strong></td><td><strong>Summary</strong></td></tr>
+	{% for r in rows %}
+	<tr><td>{{ r.when }}</td><td>{{ r.from_number or "unknown" }}</td>
+		<td>{{ r.duration_seconds }} s</td><td>{{ ((r.summary or "")[:220]) | e }}</td></tr>
+	{% endfor %}
+</table>
+<p>If a real person is in this list, open their lead and change its status. <a href="{{ calls_url }}">All junk calls</a></p>

@@ -10,7 +10,11 @@ site's own receptionist secret `dezino360_voice_secret` (made by hub-voice-link;
     book      books one of them: calendar, lead (Meeting Booked), confirmation email. Only a time that slots
               offered on the same call, still free; a valid email; name and time zone required. Anything
               else is refused with a clear error (HTTP 400 or 422) and nothing is booked.
-    call_end  the lead, the call record (summary, transcript, recording file name), the minutes used
+    call_end  the lead, the call record (summary, transcript, recording file name), the minutes used; a junk call
+              (robocall, recording, silence: the Worker's rule of 17 Nov 2026) is marked and gets no emails;
+              otherwise, with "Email a summary after each call" on, one email to "Send alerts to" (1 Dec 2026)
+
+Daily: junk_digest emails "Send alerts to" one list of the junk calls not yet listed (nothing when there are none).
 
 slots and book work only while "Receptionist on" is ticked; call_end always records the call.
 Email permission: only a clear "yes" from the caller (email_consent "Yes") turns the lead's consent on;
@@ -24,9 +28,12 @@ from zoneinfo import ZoneInfo
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, flt, get_datetime, now_datetime
+
+from dezino360 import languages
+from frappe.utils import cint, flt, get_datetime, get_url, now_datetime
 
 from dezino360 import booking
+from dezino360.junk_rule import is_junk_call
 from dezino360.intake import Refused, add_note, clean, find_duplicate, phone_key, verify
 
 SETTINGS = "Dezino360 Settings"
@@ -106,10 +113,18 @@ def config():
 			"call_minutes": cint(s.meeting_minutes) or 15,
 			"booking_time_zone": s.booking_time_zone or "",
 			"website": s.website or "",
+			"call_business_name": (s.voice_business_name or "").strip() or s.business_name or "",
+			"welcome": (s.voice_welcome or "").strip(),
 			"agent_name": (s.voice_agent_name or "").strip() or "Daisy",
 			"language": s.voice_language or "English (US)",
 			"emergency_number": s.voice_emergency_number or "911",
 			"facts": s.voice_facts or "",
+			# The call's languages, first language first (languages.py): only approved ones, plus DRAFT ones on a test
+			# workspace. The receptionist adds its own check (TEST_SITES) before it speaks a DRAFT language.
+			"languages": languages.workspace_languages(s),
+			# {"en": {"model", "speed"}, "hi": {...}}: Daisy's voices (owner, 3 Dec 2026: Bree and Sunita by default)
+			"voices": languages.voices(s, languages.workspace_languages(s)),
+			"agent_name_hi": languages.agent_name_hi(s),
 		}
 
 	return _signed(run)
@@ -151,7 +166,8 @@ def slots():
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 @rate_limit(limit=60, seconds=60 * 60)
 def book():
-	"""{"call_id", "start": a "start" that slots offered on this call, "full_name", "email", "phone", "time_zone", "notes"}"""
+	"""{"call_id", "start": a "start" that slots offered on this call, "full_name", "email", "phone", "time_zone", "notes",
+	"language": the language the caller spoke ("es", optional)}"""
 
 	def run(data):
 		_require_on()
@@ -172,6 +188,7 @@ def book():
 			tz_name,
 			source=SOURCE,
 			where=_("by phone, with the AI receptionist"),
+			language=clean(data.get("language"), 20),
 		)
 		return {"when": r["when"], "booking": r["booking"], "lead": r["lead"]}
 
@@ -183,7 +200,7 @@ def book():
 def call_end():
 	"""{"call_id", "from_number", "to_number", "started_at" (ISO), "duration_seconds",
 	"caller": {"first_name", "last_name", "email", "company", "need"}, "email_consent": "Yes"|"Not asked",
-	"summary", "transcript", "recording_file", "booking": a booking's name}"""
+	"summary", "transcript", "recording_file", "booking": a booking's name, "language": the language the caller spoke}"""
 
 	def run(data):
 		call_id = clean(data.get("call_id"), 140)
@@ -200,7 +217,10 @@ def call_end():
 		# Only a real number goes on the lead ("anonymous", a hidden caller ID or a browser test don't).
 		number = clean(data.get("from_number"), 40)
 		phone = number if phone_key(number) else ""
-		lead = save_caller(data.get("caller") or {}, phone, consent, summary, seconds, booking_name)
+		caller = data.get("caller") or {}
+		junk = not booking_name and is_junk_call(summary, clean(caller.get("email")))
+		lead = save_caller(caller, phone, consent, summary, seconds, booking_name, junk=junk,
+			language=clean(data.get("language"), 20))
 		doc = frappe.get_doc(
 			{
 				"doctype": CALL,
@@ -216,10 +236,13 @@ def call_end():
 				"summary": summary,
 				"transcript": str(data.get("transcript") or "")[:200000],
 				"recording_file": clean(data.get("recording_file"), 200),
+				"junk": 1 if junk else 0,
 			}
 		).insert(ignore_permissions=True)
 		used = count_minutes(seconds / 60, started)
 		frappe.db.commit()
+		if not junk:
+			send_call_email(doc)
 		return {"call": doc.name, "lead": lead, "minutes_used": used}
 
 	return _signed(run)
@@ -233,8 +256,12 @@ def _utc_naive(value):
 		return now_datetime()
 
 
-def save_caller(caller, phone, consent, summary, seconds, booking_name):
-	"""The caller's lead: the booking's lead, or the one with this email or phone, or a new one."""
+def save_caller(caller, phone, consent, summary, seconds, booking_name, junk=False, language=None):
+	"""The caller's lead: the booking's lead, or the one with this email or phone, or a new one.
+	A junk call's NEW lead gets status "Junk Lead" and no new-lead alert; an existing lead keeps its status.
+	`language`: the language the caller spoke; set on a new lead (so its instant reply goes in it) and on an existing
+	lead that has none."""
+	lang_name = languages.name_of(language)
 	email = clean(caller.get("email")).lower()
 	if email and not frappe.utils.validate_email_address(email):
 		email = ""
@@ -249,34 +276,107 @@ def save_caller(caller, phone, consent, summary, seconds, booking_name):
 			updates["email"] = email
 		if consent == "Yes" and not frappe.db.get_value("CRM Lead", lead, "consent_to_contact"):
 			updates.update({"consent_to_contact": 1, "consent_timestamp": now_datetime()})
+		if lang_name and not frappe.db.get_value("CRM Lead", lead, "d360_language"):
+			updates["d360_language"] = lang_name
 		if updates:
 			frappe.db.set_value("CRM Lead", lead, updates)
 	elif email or phone or clean(caller.get("first_name")):
 		first = clean(caller.get("first_name")) or _("Caller")
-		lead = (
-			frappe.get_doc(
-				{
-					"doctype": "CRM Lead",
-					"first_name": first,
-					"last_name": clean(caller.get("last_name")),
-					"email": email or None,
-					"mobile_no": phone,
-					"organization": clean(caller.get("company")) or None,
-					"source": SOURCE,
-					"consent_to_contact": 1 if consent == "Yes" else 0,
-				}
-			)
-			.insert(ignore_permissions=True)
-			.name
+		new = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": first,
+				"last_name": clean(caller.get("last_name")),
+				"email": email or None,
+				"mobile_no": phone,
+				"organization": clean(caller.get("company")) or None,
+				"source": SOURCE,
+				"consent_to_contact": 1 if consent == "Yes" else 0,
+				"d360_language": lang_name or None,
+				**(_junk_fields() if junk and frappe.db.exists("CRM Lead Status", JUNK_STATUS) else {}),
+			}
 		)
+		new.flags.d360_junk_call = junk  # alerts.new_lead_alert skips it
+		lead = new.insert(ignore_permissions=True).name
 	if lead:
 		need = clean(caller.get("need"), 500)
 		html = frappe.utils.escape_html(note).replace("\n", "<br>")
 		if need:
 			html += "<br>" + frappe.utils.escape_html(_("What they need: {0}").format(need))
 		html += "<br>" + frappe.utils.escape_html(_("Email permission: {0}").format(consent))
+		if lang_name and lang_name != "English":
+			html += "<br>" + frappe.utils.escape_html(_("Language spoken: {0}").format(lang_name))
 		add_note(lead, _("Phone call (AI receptionist)"), html)
 	return lead
+
+
+# ---- junk calls and the call email (owner, 1 Dec 2026) ---------------------------------------------------
+
+# The Worker's junk-call rule, word for word (junk_rule.py; tested on the Mac with the real summaries of Nov 2026).
+JUNK_STATUS = "Junk Lead"
+
+
+def _junk_fields():
+	"""Frappe CRM asks a reason for every "Lost" status (Junk Lead is one): "Spam or junk" where it exists."""
+	reason = "Spam or junk" if frappe.db.exists("CRM Lost Reason", "Spam or junk") else "Other"
+	return {"status": JUNK_STATUS, "lost_reason": reason,
+		"lost_notes": _("Robocall, recorded message or silence on the AI receptionist line (the junk-call rule).")}
+
+
+def send_call_email(call):
+	"""One email to "Send alerts to" after an answered call, when "Email a summary after each call" is on."""
+	s = frappe.get_cached_doc(SETTINGS)
+	if not cint(s.voice_call_email) or not s.alert_to:
+		return
+	lead = frappe.db.get_value("CRM Lead", call.lead, ["lead_name", "email", "organization"], as_dict=True) if call.lead else None
+	when = None
+	if call.booking:
+		start = frappe.db.get_value("Dezino360 Booking", call.booking, "start_utc")
+		tz = ZoneInfo(s.booking_time_zone or "UTC")
+		when = get_datetime(start).replace(tzinfo=booking.UTC).astimezone(tz).strftime("%a %-d %b, %-I:%M %p") + f" ({s.booking_time_zone or 'UTC'})"
+	who = (lead and (lead.lead_name or lead.email)) or call.from_number
+	frappe.sendmail(
+		recipients=[s.alert_to],
+		subject=_("Call answered: {0} ({1} min){2}").format(who, call.minutes, _(", booked") if when else ""),
+		template="d360_call_summary",
+		args={
+			"call": call,
+			"lead": lead,
+			"booked": when,
+			"lead_url": get_url(f"/crm/leads/{call.lead}") if call.lead else "",
+			"call_url": get_url(f"/app/dezino360-call/{call.name}"),
+			"site": frappe.local.site,
+		},
+		reference_doctype=CALL,
+		reference_name=call.name,
+		add_unsubscribe_link=0,
+	)
+
+
+def junk_digest():
+	"""Daily: one email listing the junk calls not yet listed; nothing is sent when there are none."""
+	s = frappe.get_cached_doc(SETTINGS)
+	rows = frappe.get_all(CALL, filters={"junk": 1, "junk_reported": 0}, fields=["name", "started_at", "from_number", "duration_seconds", "summary", "lead"],
+		order_by="started_at asc", limit=200)
+	if not rows or not s.alert_to:
+		return 0
+	secs = sum(cint(r.duration_seconds) for r in rows)
+	# Times in the workspace's own time zone (Settings → Booking → Time zone), Adelaide when it's blank
+	# (reviewer, 2 Dec 2026: never UTC). Calls are stored in UTC.
+	tz, zone = _zone(s.booking_time_zone, "Australia/Adelaide")
+	for r in rows:
+		r.when = get_datetime(r.started_at).replace(tzinfo=booking.UTC).astimezone(tz).strftime("%a %-d %b %Y, %-I:%M %p") if r.started_at else ""
+	frappe.sendmail(
+		recipients=[s.alert_to],
+		subject=_("Junk calls on the AI receptionist line: {0} ({1} min)").format(len(rows), round(secs / 60, 1)),
+		template="d360_junk_calls",
+		args={"rows": rows, "seconds": secs, "site": frappe.local.site, "zone": zone, "calls_url": get_url("/app/dezino360-call?junk=1")},
+		add_unsubscribe_link=0,
+	)
+	for r in rows:
+		frappe.db.set_value(CALL, r.name, "junk_reported", 1, update_modified=False)
+	frappe.db.commit()
+	return len(rows)
 
 
 # ---- minutes per month, alerts at 80% and 100% ------------------------------------------------

@@ -1,0 +1,112 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 18:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Dezino360",
+ "name": "Dezino Contract Template",
+ "description": "A contract template for this workspace, with merge fields filled from a lead or deal (owner, 3 Dec 2026; part F).",
+ "links": [],
+ "states": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "label": "Template name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "language",
+   "fieldtype": "Select",
+   "label": "Language",
+   "options": "English\nHindi",
+   "default": "English",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "is_draft",
+   "fieldtype": "Check",
+   "label": "Draft wording (to be reviewed before use)",
+   "in_list_view": 1,
+   "description": "Shown as DRAFT on the contract until the wording has been reviewed."
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Email subject",
+   "description": "The email that carries the signing link. Merge fields work here too."
+  },
+  {
+   "fieldname": "section_body",
+   "fieldtype": "Section Break",
+   "label": "Contract text"
+  },
+  {
+   "fieldname": "body",
+   "fieldtype": "Text Editor",
+   "label": "Body",
+   "description": "Merge fields: {{signer_name}} {{first_name}} {{last_name}} {{organization}} {{email}} {{phone}} {{city}} {{deal_value}} {{currency}} {{business_name}} {{business_website}} {{today}} {{reference}}. [[scope]] is where an AI draft of the scope can go (optional)."
+  }
+ ],
+ "field_order": [
+  "template_name",
+  "language",
+  "is_draft",
+  "subject",
+  "section_body",
+  "body"
+ ],
+ "autoname": "field:template_name",
+ "permissions": [
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "System Manager",
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Dezino Agency"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Sales Manager"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Sales User"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "report": 1,
+   "export": 1,
+   "role": "Dezino Workspace Member"
+  }
+ ],
+ "title_field": "template_name"
+}

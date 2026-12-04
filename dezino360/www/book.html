@@ -97,7 +97,9 @@
 		if (!f.get("full_name") || !f.get("email")) { err.textContent = "Please add your name and email."; return; }
 		if (siteKey && !tsToken()) { err.textContent = "Please complete the quick check above the button."; return; }
 		var body = new URLSearchParams({ start: chosen.toISOString(), full_name: f.get("full_name"), email: f.get("email"),
-			phone: f.get("phone") || "", notes: f.get("notes") || "", time_zone: tz, turnstile: tsToken() });
+			phone: f.get("phone") || "", notes: f.get("notes") || "", time_zone: tz, turnstile: tsToken(),
+			// ?lang=es or ?lang=hi on the link: the confirmation and reminders go in that language (languages.py). The page stays English.
+			lang: (new URLSearchParams(location.search).get("lang") || "").slice(0, 10) });
 		fetch("/api/method/dezino360.booking.book", { method: "POST", body: body,
 			headers: { "X-Frappe-CSRF-Token": (window.frappe && frappe.csrf_token) || "" } })
 			.then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })

@@ -7,6 +7,9 @@ public page https://dezino360.com/pricing that day: the same figures. Only appro
 hours and location are here (reviewer, 5 Nov 2026; HOURS wording from the reviewer). Terms such as refunds and
 cancellations are left out.
 Each workspace edits its own copy in Dezino360 Settings → AI receptionist → Facts.
+1 Dec 2026 (owner): the line +1 743 777 7976 answers for both brands, so the old CUSTOM WORK section became the
+DEZINO GRAPHIST section with the owner's message-taking rule (save the lead, the team emails them, no prices).
+Approved by the reviewer on 2 Dec 2026 (gate 7).
 """
 
 AGENCY_FACTS = """ABOUT AND LOCATION
@@ -44,8 +47,9 @@ FIXED-PRICE PACKS (one-time)
 - Store Launch: $1,999, a Shopify store on a ready-made theme with up to 50 products (the client pays Shopify directly). Store Care: $149 a month, optional.
 - Logo and Brand Kit: $499. Business Card and Letterhead: $149. Flyer: $149 per design. Tri-fold Brochure: $299. Label Design: $799 for the first product, $349 for each extra product in the same range. Printing and shipping are not included.
 
-CUSTOM WORK
-- Custom online stores, full packaging including boxes, brand strategy and large websites are handled by our parent agency, Dezino Graphist. Custom work is quoted after a short call. Never give a price for custom work.
+DEZINO GRAPHIST (this phone line answers for Dezino Graphist and Dezino360)
+- Dezino Graphist is our parent agency, a design and marketing agency since 2009, based in Adelaide, South Australia. Custom online stores, full packaging including boxes, brand strategy, large websites and any other custom work are Dezino Graphist work.
+- For Dezino Graphist or custom work: never give a price, a quote or a timeline. Take the caller's name, business, what they need and their email address, save their details, and say the Dezino Graphist team will email them. Don't offer the Dezino360 discovery call for it unless the caller asks for a call.
 
 COSTS THE CLIENT PAYS DIRECTLY
 - Domain name, business email, ad spend, Shopify plan and paid apps, printing and shipping, and a Zoho CRM upgrade only if they outgrow the free plan.

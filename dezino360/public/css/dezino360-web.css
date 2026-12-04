@@ -209,7 +209,8 @@ body[data-path="login"] .navbar .navbar-collapse {
 }
 
 /* /book: no top bar (no "Login" link or menu button); the workspace's own logo and name instead. */
-body[data-path="book"] .navbar {
+body[data-path="book"] .navbar,
+body[data-path="try"] .navbar {
 	display: none !important;
 }
 .d360-book-brand {
@@ -229,3 +230,19 @@ body[data-path="book"] .navbar {
 .d360-ts {
 	margin: 12px 0;
 }
+
+/* DEMO workspaces (1 Dec 2026): the "Demo" badge on /try, and the consent line. */
+.d360-demo-badge {
+	display: inline-block;
+	margin-left: 8px;
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: #ffa51f;
+	color: #3d0026;
+	font-size: 0.8rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.d360-try .d360-consent { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.d360-try .d360-consent input { width: auto; margin-top: 4px; }

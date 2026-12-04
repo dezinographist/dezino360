@@ -1,0 +1,43 @@
+/* Dezino360 brand on the CRM screens (owner, 3 Dec 2026). Loaded by the CRM page (infra/frappe/brand-crm.py).
+   Colours per brand-canon: #7A004B, #FFA51F, #3D0026, #FFE7C2; Raleway (Sacramento accent only, not used here). */
+@font-face {
+	font-family: "Raleway";
+	src: url("/assets/dezino360/fonts/raleway-latin-wght-normal.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+html,
+body,
+#app,
+button,
+input,
+select,
+textarea {
+	font-family: "Raleway", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+/* Hidden at once (before the script runs): the onboarding panel and links to upstream pages. */
+[aria-label="Getting started"],
+[aria-label="ERPNext"],
+[aria-label="Frappe Mail"],
+[aria-label="Login to Frappe Cloud"],
+[aria-label="Help centre"],
+[aria-label="Help center"],
+div:has(> button[aria-label="ERPNext"]),
+div:has(> button[aria-label="Frappe Mail"]),
+a[href*="frappe.io"],
+a[href*="frappecloud.com"],
+a[href*="frappemail.com"],
+a[href*="frappeframework.com"],
+a[href*="erpnext.com"] {
+	display: none !important;
+}
+/* Primary buttons and links in the brand's plum */
+.bg-surface-gray-7,
+button.bg-surface-gray-7 {
+	background-color: #7a004b !important;
+}
+.bg-surface-gray-7:hover,
+button.bg-surface-gray-7:hover {
+	background-color: #3d0026 !important;
+}
