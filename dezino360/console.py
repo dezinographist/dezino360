@@ -202,7 +202,14 @@ def state():
 	phones = frappe.cache.get_value(PHONE_STATE) or {}
 	return {"workspaces": rows, "actions": actions, "agency": agency, "demo_phone_on": phone, "offered": list(languages.OFFERED),
 		"phones": phones.get("rows", []), "phones_at": phones.get("at"), "phones_error": phones.get("error"),
-		"providers": list(PROVIDERS), "sip_uri": SIP_URI}
+		"providers": list(PROVIDERS), "sip_uri": SIP_URI, "groundwire": _groundwire()}
+
+
+def _groundwire():
+	"""The agency line's Groundwire status, as the Worker last reported it (0.1.38)."""
+	from dezino360.voicemail import LINE_STATUS
+
+	return frappe.cache.get_value(LINE_STATUS) or {}
 
 
 # ---- for the server's console runner (bench execute; runs as Administrator) ------------------------------------------

@@ -42,6 +42,7 @@
 		<span style="margin-left:14px">Demo phone <strong>+1 484 481 8434</strong> rings: <strong id="phone-now">…</strong></span>
 		<select id="phone-to" style="width:auto"></select> <button class="light" onclick="phone()">Point it there</button>
 	</p>
+	<p class="muted">Agency line +1 743 777 7976, Groundwire (rung first 07:00-21:30 Adelaide): <strong id="gw-now">…</strong></p>
 
 	<form id="f-demo" onsubmit="return send(event,'create_demo')">
 		<div class="grid">
@@ -156,9 +157,17 @@ function del(w) {
 	const typed = prompt("Delete " + w + ".dezino360.com?\n\nIt is exported first (database and files), then removed for good.\nType the workspace's name to confirm:");
 	if (typed === null) return; act("delete", { workspace: w, confirm: typed });
 }
+function gwText(g) {
+	const at = (t) => t ? String(t).replace("T", " ").slice(0, 16) + " UTC" : "";
+	if (!g.checked_at) return "not checked yet (the check runs every 15 minutes in ring hours)";
+	if (g.registered === true) return "registered (checked " + at(g.checked_at) + ")";
+	if (g.registered === false) return "NOT registered" + (g.offline_since ? " since " + at(g.offline_since) : "") + ": daytime calls go to Daisy (checked " + at(g.checked_at) + ")";
+	return "unknown: " + (g.error || "Telnyx didn't say") + " (checked " + at(g.checked_at) + ")";
+}
 async function load() {
 	let s; try { s = await call("state"); } catch (e) { show(e.message, false); return; }
 	document.getElementById("phone-now").textContent = s.demo_phone_on || "the test workspace";
+	document.getElementById("gw-now").textContent = gwText(s.groundwire || {});
 	const sel = document.getElementById("phone-to");
 	sel.innerHTML = s.workspaces.filter((w) => w.kind === "Demo").map((w) => `<option value="${esc(w.workspace)}">${esc(w.client_name || w.workspace)}</option>`).join("");
 	const sip = s.sip_uri || "";

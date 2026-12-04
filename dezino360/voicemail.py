@@ -66,6 +66,30 @@ def ready():
 	return {"ready": bool(last and time.time() - last <= READY_SECONDS)}
 
 
+# ---- Groundwire on the agency line (0.1.38, owner 4 Dec 2026) ------------------------------------------------------------
+
+LINE_STATUS = "dezino360:groundwire_status"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=120, seconds=60 * 60)
+def line_status():
+	"""From the website's Worker, every 15 minutes in ring hours: whether Groundwire (the owner's phone app, rung first on
+	the agency line) is registered with Telnyx. Signed with the lead intake's secret. Shown in the Agency Console.
+	{"groundwire": {"registered": true|false|null, "checked_at", "offline_since", "error", "emails_today"}}"""
+
+	def run(data):
+		g = data.get("groundwire") if isinstance(data.get("groundwire"), dict) else {}
+		frappe.cache.set_value(LINE_STATUS, {
+			"registered": g.get("registered") if isinstance(g.get("registered"), bool) else None,
+			"checked_at": clean(g.get("checked_at"), 40), "offline_since": clean(g.get("offline_since"), 40),
+			"error": clean(g.get("error"), 200), "emails_today": cint(g.get("emails_today")),
+		}, expires_in_sec=3 * 24 * 3600)
+		return {}
+
+	return _answer(run, "dezino360_intake_secret", "line")
+
+
 # ---- voicemail -------------------------------------------------------------------------------------------------------
 
 

@@ -171,10 +171,16 @@ def book():
 
 	def run(data):
 		_require_on()
-		_required(data, "call_id", "start", "full_name", "email", "time_zone")
+		unsure = data.get("email_unsure")
+		unsure = None if unsure is None else clean(unsure, 140).lower()
+		_required(data, "call_id", "start", "full_name", "time_zone", *(() if unsure is not None else ("email",)))
 		_tz, tz_name = _caller_zone(data.get("time_zone"))
-		email = clean(data.get("email")).lower()
-		if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", email) or not frappe.utils.validate_email_address(email):
+		email = "" if unsure is not None else clean(data.get("email")).lower()
+		if unsure is not None:
+			# 0.1.38: the caller couldn't confirm their email; booked by phone, nothing emailed, the lead flagged "Check email"
+			if not phone_key(clean(data.get("phone"), 40)):
+				raise Refused("no email and no phone number for this caller; take a message instead", 422)
+		elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", email) or not frappe.utils.validate_email_address(email):
 			raise Refused(f"not a valid email address: {email[:80]!r}; check the spelling with the caller", 422)
 		start = str(data.get("start")).strip()
 		if start not in {s for batch in offered(clean(data["call_id"], 140)) for s in batch}:
@@ -189,8 +195,9 @@ def book():
 			source=SOURCE,
 			where=_("by phone, with the AI receptionist"),
 			language=clean(data.get("language"), 20),
+			email_unsure=unsure,
 		)
-		return {"when": r["when"], "booking": r["booking"], "lead": r["lead"]}
+		return {"when": r["when"], "booking": r["booking"], "lead": r["lead"], "emailed": bool(email)}
 
 	return _signed(run)
 
@@ -298,12 +305,18 @@ def save_caller(caller, phone, consent, summary, seconds, booking_name, junk=Fal
 		)
 		new.flags.d360_junk_call = junk  # alerts.new_lead_alert skips it
 		lead = new.insert(ignore_permissions=True).name
+	unsure = caller.get("email_unsure")
+	if lead and unsure is not None:
+		booking.flag_check_email(lead, clean(unsure, 140).lower())
 	if lead:
 		need = clean(caller.get("need"), 500)
 		html = frappe.utils.escape_html(note).replace("\n", "<br>")
 		if need:
 			html += "<br>" + frappe.utils.escape_html(_("What they need: {0}").format(need))
 		html += "<br>" + frappe.utils.escape_html(_("Email permission: {0}").format(consent))
+		if unsure is not None:
+			html += "<br><strong>" + frappe.utils.escape_html(_("Check email: the caller couldn't confirm their email on the call "
+				"(heard: {0}). Nothing was sent to it; check it with them on {1}.").format(clean(unsure, 140) or "-", phone or "-")) + "</strong>"
 		if lang_name and lang_name != "English":
 			html += "<br>" + frappe.utils.escape_html(_("Language spoken: {0}").format(lang_name))
 		add_note(lead, _("Phone call (AI receptionist)"), html)
@@ -328,7 +341,9 @@ def send_call_email(call):
 	s = frappe.get_cached_doc(SETTINGS)
 	if not cint(s.voice_call_email) or not s.alert_to:
 		return
-	lead = frappe.db.get_value("CRM Lead", call.lead, ["lead_name", "email", "organization"], as_dict=True) if call.lead else None
+	fields = ["lead_name", "email", "organization"] + (["d360_check_email"] if frappe.get_meta("CRM Lead").has_field("d360_check_email") else [])
+	lead = frappe.db.get_value("CRM Lead", call.lead, fields, as_dict=True) if call.lead else None
+	check = bool(lead and cint(lead.get("d360_check_email")))
 	when = None
 	if call.booking:
 		start = frappe.db.get_value("Dezino360 Booking", call.booking, "start_utc")
@@ -337,7 +352,8 @@ def send_call_email(call):
 	who = (lead and (lead.lead_name or lead.email)) or call.from_number
 	mail.send(
 		recipients=[s.alert_to],
-		subject=_("Call answered: {0} ({1} min){2}").format(who, call.minutes, _(", booked") if when else ""),
+		subject=_("Call answered: {0} ({1} min){2}{3}").format(who, call.minutes, _(", booked") if when else "",
+			_(", check email") if check else ""),
 		template="d360_call_summary",
 		args={
 			"call": call,

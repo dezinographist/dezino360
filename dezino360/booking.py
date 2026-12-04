@@ -143,13 +143,18 @@ def book(start, full_name, email, phone=None, notes=None, time_zone=None, turnst
 		language=lang)
 
 
-def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, source="Booking", where="", language=None):
+def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, source="Booking", where="", language=None,
+		email_unsure=None):
 	"""The booking itself, for the page above and the AI receptionist (voice.py): same rules, same lock. `language`: the
 	visitor's or caller's language ("es", "Spanish", ...); their confirmation and reminders go in it when the workspace
-	has it (languages.py), otherwise in English."""
-	email = (email or "").strip().lower()
+	has it (languages.py), otherwise in English. `email_unsure` (AI receptionist only, 0.1.38): the caller's email couldn't be
+	confirmed, so the booking has no email, nothing is emailed, the lead is found or made by phone and flagged "Check email"."""
+	email = "" if email_unsure is not None else (email or "").strip().lower()
 	full_name = " ".join((full_name or "").split())[:140]
-	if not full_name or not frappe.utils.validate_email_address(email):
+	if email_unsure is not None:
+		if not full_name or not (phone or "").strip():
+			frappe.throw(_("Please give your name and a phone number."))
+	elif not full_name or not frappe.utils.validate_email_address(email):
 		frappe.throw(_("Please give your name and a valid email address."))
 	visitor_tz = (time_zone or "").strip()[:60]
 	try:
@@ -168,7 +173,8 @@ def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, s
 	end_utc = start_utc + timedelta(minutes=r.length)
 
 	frappe.set_user("Administrator")  # the visitor is a guest; the booking is saved by the system
-	lead = upsert_lead(full_name, email, phone, source, language)
+	lead = upsert_lead(full_name, email, phone, source, language) if email_unsure is None else lead_to_check(
+		full_name, phone, email_unsure, source, language)
 	event = calendar().create_event(start_utc, end_utc, full_name, email, phone, notes)
 	frappe.cache.delete_value(GOOGLE_BUSY_CACHE)  # the next offer reads Google again
 	doc = frappe.get_doc(
@@ -192,7 +198,8 @@ def book_call(start, full_name, email, phone=None, notes=None, time_zone=None, s
 	frappe.get_doc("CRM Lead", lead).add_comment(
 		"Info", _("Booked a call for {0} (UTC) {1} ({2}).").format(start_utc.strftime("%Y-%m-%d %H:%M"), where, doc.name)
 	)
-	send_confirmation(doc, visitor_tz)
+	if email:
+		send_confirmation(doc, visitor_tz)
 	frappe.db.commit()
 	local = start_utc.astimezone(ZoneInfo(visitor_tz))
 	return {"booked": True, "when": local.strftime("%A %-d %B, %-I:%M %p") + f" ({visitor_tz})", "meeting_link": event.get("meet"),
@@ -213,6 +220,33 @@ def turnstile_ok(token):
 		return bool(r.json().get("success"))
 	except Exception:
 		return False
+
+
+def lead_to_check(full_name, phone, email_unsure, source="Booking", language=None):
+	"""A booking whose email couldn't be confirmed (0.1.38): the lead with this phone number, or a new one with no email;
+	flagged "Check email" with what was heard. Status Meeting Booked, as for any booking."""
+	from dezino360.intake import find_duplicate
+
+	name = find_duplicate("", (phone or "").strip())
+	if not name:
+		from dezino360.crm_setup import owner_email
+
+		first, _sep, last = full_name.partition(" ")
+		owner = owner_email()
+		name = frappe.get_doc({"doctype": "CRM Lead", "first_name": first, "last_name": last, "mobile_no": (phone or "").strip()[:40],
+			"source": source, "status": "Meeting Booked", "d360_language": languages.name_of(language) or "",
+			"lead_owner": owner if frappe.db.exists("User", owner) else None}).insert(ignore_permissions=True).name
+	else:
+		frappe.db.set_value("CRM Lead", name, "status", "Meeting Booked")
+	flag_check_email(name, email_unsure)
+	return name
+
+
+def flag_check_email(lead, email_unsure):
+	"""Tick "Check email" on a lead and keep what was heard (never in its Email field: nothing is sent to it)."""
+	if not frappe.get_meta("CRM Lead").has_field("d360_check_email"):
+		return
+	frappe.db.set_value("CRM Lead", lead, {"d360_check_email": 1, "d360_email_to_check": (email_unsure or "")[:140]})
 
 
 def upsert_lead(full_name, email, phone, source="Booking", language=None):
@@ -336,13 +370,13 @@ def send_reminders(now=None):
 	rows = frappe.get_all(
 		BOOKING,
 		filters=[["status", "=", "Booked"], ["start_utc", ">", now], ["start_utc", "<=", now + timedelta(hours=24)]],
-		fields=["name", "start_utc", "creation", "reminder_24h", "reminder_1h"],
+		fields=["name", "start_utc", "creation", "reminder_24h", "reminder_1h", "email"],
 	)
 	for b in rows:
 		for field, before in REMINDERS:
 			if b.get(field) or b.start_utc - now > before:
 				continue
-			if b.start_utc - b.creation < before:
+			if b.start_utc - b.creation < before or not b.email:  # no email: booked with an unconfirmed one (0.1.38)
 				frappe.db.set_value(BOOKING, b.name, field, "Skipped", update_modified=False)
 				continue
 			send_reminder(frappe.get_doc(BOOKING, b.name), field, now)

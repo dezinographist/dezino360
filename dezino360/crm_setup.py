@@ -102,6 +102,12 @@ LEAD_ONLY_FIELDS = [
 	{"fieldname": "d360_priority", "label": "Priority (AI draft)", "fieldtype": "Select", "options": "\nHot\nWarm\nCold",
 		"description": "Set by the AI on new leads (a draft you can change)."},
 	{"fieldname": "d360_priority_reason", "label": "Priority reason (AI draft)", "fieldtype": "Data", "length": 160},
+	# AI receptionist (owner, 4 Dec 2026; 0.1.38): an email the caller couldn't confirm on the call. It is NOT the lead's
+	# email (nothing is sent to it); the team checks it by phone, puts it in Email, and unticks "Check email".
+	{"fieldname": "d360_check_email", "label": "Check email", "fieldtype": "Check", "default": "0",
+		"description": "The caller's email couldn't be confirmed on the call: check it by phone before emailing them."},
+	{"fieldname": "d360_email_to_check", "label": "Email to check (not confirmed)", "fieldtype": "Data", "length": 140,
+		"description": "What the AI receptionist heard. Nothing is sent to it."},
 ]
 
 # The agency site's instant reply (only fills empty settings). The Hub refuses to switch the instant reply on while
@@ -228,7 +234,7 @@ def add_to_layouts():
 	shared = [f["fieldname"] for f in FIELDS]
 	for dt in ("CRM Lead", "CRM Deal"):
 		# the lead also shows its AI priority (owner, 3 Dec 2026)
-		fields = ["d360_priority", "d360_priority_reason", *shared] if dt == "CRM Lead" else shared
+		fields = ["d360_priority", "d360_priority_reason", "d360_check_email", "d360_email_to_check", *shared] if dt == "CRM Lead" else shared
 		for kind in ("Side Panel", "Data Fields"):
 			name = frappe.db.get_value("CRM Fields Layout", {"dt": dt, "type": kind})
 			if not name:
